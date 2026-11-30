@@ -2,24 +2,39 @@ package com.classiceditor.app;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.OpenableColumns;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.VideoView;
 import android.widget.Toast;
+import android.widget.VideoView;
+import java.util.Locale;
 
 public class MainActivity extends Activity {
     private static final int PICK_VIDEO = 10;
     private static final int PICK_AUDIO = 11;
     private VideoView videoView;
     private TextView clipLabel;
-    private int selectedColor = Color.rgb(255,181,46);
+    private TextView videoClip;
+    private TextView timeLabel;
+    private int durationMs = 0;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable ticker = new Runnable() {
+        @Override public void run() {
+            updateTime();
+            handler.postDelayed(this, 250);
+        }
+    };
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -29,7 +44,27 @@ public class MainActivity extends Activity {
         buildUi();
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        handler.post(ticker);
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        handler.removeCallbacks(ticker);
+    }
+
     private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + 0.5f); }
+
+    private String fmt(int ms) {
+        int s = ms / 1000;
+        return String.format(Locale.US, "%02d:%02d", s / 60, s % 60);
+    }
+
+    private void updateTime() {
+        if (videoView == null || timeLabel == null) return;
+        timeLabel.setText(fmt(videoView.getCurrentPosition()) + " / " + fmt(durationMs));
+    }
 
     private TextView text(String value, int size, int color) {
         TextView t = new TextView(this);
@@ -87,8 +122,8 @@ public class MainActivity extends Activity {
         addButton(tools,"♪ Audio",this::pickAudio);
         addButton(tools,"T Text",()->toast("Text tool: coming in the next build"));
         addButton(tools,"✦ Effects",()->toast("Effects tool: coming in the next build"));
-        addButton(tools,"Split",()->toast("Select a clip first to split it"));
-        addButton(tools,"Trim",()->toast("Select a clip first to trim it"));
+        addButton(tools,"Split",()->toast("Split: coming in the next build"));
+        addButton(tools,"Trim",()->toast("Trim: coming in the next build"));
 
         LinearLayout previewCol = column();
         previewCol.setGravity(Gravity.CENTER);
@@ -115,15 +150,19 @@ public class MainActivity extends Activity {
         root.addView(timeline, new LinearLayout.LayoutParams(-1,0,3.8f));
         LinearLayout timeHead = row();
         timeHead.addView(text("TIMELINE",12,Color.WHITE), new LinearLayout.LayoutParams(0,dp(28),1));
-        timeHead.addView(text("00:00 / 00:00",11,Color.LTGRAY));
+        timeLabel = text("00:00 / 00:00",11,Color.LTGRAY);
+        timeHead.addView(timeLabel);
         timeline.addView(timeHead);
-        addTrack(timeline,"VIDEO 1","#4D765F");
+        videoClip = addTrack(timeline,"VIDEO 1","#4D765F");
+        videoClip.setSingleLine(true);
+        videoClip.setEllipsize(TextUtils.TruncateAt.END);
+        videoClip.setOnClickListener(v -> pickVideo());
         addTrack(timeline,"OVERLAY","#66528A");
         addTrack(timeline,"TEXT","#8B6840");
         addTrack(timeline,"AUDIO","#3D6D88");
     }
 
-    private void addTrack(LinearLayout parent, String name, String color) {
+    private TextView addTrack(LinearLayout parent, String name, String color) {
         LinearLayout r = row();
         r.setPadding(0,dp(2),0,dp(2));
         TextView label = text(name,10,Color.LTGRAY);
@@ -135,6 +174,7 @@ public class MainActivity extends Activity {
         cp.setMargins(dp(5),0,0,0);
         r.addView(clip,cp);
         parent.addView(r);
+        return clip;
     }
 
     private void pickVideo() {
@@ -142,26 +182,47 @@ public class MainActivity extends Activity {
         i.setType("video/*"); i.addCategory(Intent.CATEGORY_OPENABLE);
         startActivityForResult(i,PICK_VIDEO);
     }
+
     private void pickAudio() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.setType("audio/*"); i.addCategory(Intent.CATEGORY_OPENABLE);
         startActivityForResult(i,PICK_AUDIO);
     }
+
+    private String displayName(Uri uri) {
+        String result = "Video";
+        try (Cursor c = getContentResolver().query(uri, null, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                int idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (idx >= 0) result = c.getString(idx);
+            }
+        } catch (Exception e) { }
+        return result;
+    }
+
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
         if(resultCode != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         if(requestCode == PICK_VIDEO) {
-            getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            videoView.setVideoURI(uri);
-            clipLabel.setText("Video loaded • Tap Play");
+            try {
+                getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (Exception e) { }
+            final String name = displayName(uri);
             videoView.setOnPreparedListener(mp -> {
                 mp.setLooping(false);
-                Toast.makeText(this,"Video ready",Toast.LENGTH_SHORT).show();
+                durationMs = mp.getDuration();
+                videoClip.setText("▶  " + name + "  •  " + fmt(durationMs));
+                videoClip.setBackgroundColor(Color.rgb(95,163,126));
+                clipLabel.setText("Video loaded • Tap Play");
+                updateTime();
+                toast("Video added to timeline");
             });
+            videoView.setVideoURI(uri);
         } else if(requestCode == PICK_AUDIO) {
             Toast.makeText(this,"Audio selected. Timeline audio mixing is coming next.",Toast.LENGTH_LONG).show();
         }
     }
+
     private void toast(String s) { Toast.makeText(this,s,Toast.LENGTH_SHORT).show(); }
 }
