@@ -1,87 +1,71 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
     android:background="#FFFFFF">
 
-    <!-- TOP AREA -->
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:src="@drawable/editor_ui" />
+
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="3"
-        android:orientation="horizontal">
-
-        <!-- LEFT BAR -->
-        <LinearLayout
-            android:layout_width="56dp"
-            android:layout_height="match_parent"
-            android:orientation="vertical">
-            <Button android:id="@+id/btnHome" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text="△" />
-            <Button android:id="@+id/btnUndo" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text="←" />
-            <Button android:id="@+id/btnRedo" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text="→" />
-            <Button android:id="@+id/btnKeyframe" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text="◆" />
-            <Button android:id="@+id/btnScreenshot" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text="📷" />
-        </LinearLayout>
-
-        <!-- PREVIEW -->
-        <FrameLayout
-            android:id="@+id/previewArea"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="3"
-            android:background="#EEEEEE" />
-
-        <!-- RIGHT PANEL -->
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1.6"
-            android:orientation="vertical">
-
-            <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
-                <Button android:id="@+id/btnAddMedia" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="+" />
-                <Button android:id="@+id/btnTrim" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="✂" />
-                <Button android:id="@+id/btnMusic" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="♪" />
-                <Button android:id="@+id/btnExport" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="»" />
-            </LinearLayout>
-
-            <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
-                <Button android:id="@+id/btnPencil" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="✎" />
-                <Button android:id="@+id/btnFx" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="FX" />
-            </LinearLayout>
-
-            <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
-                <Button android:id="@+id/btnLayer" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="Layer" />
-                <Button android:id="@+id/btnMic" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="Mic" />
-            </LinearLayout>
-
-            <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
-                <Button android:id="@+id/btnText" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="T" />
-                <Button android:id="@+id/btnPlay" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="▶" />
-            </LinearLayout>
-        </LinearLayout>
-    </LinearLayout>
-
-    <!-- TIME BAR -->
-    <TextView
-        android:id="@+id/txtTime"
-        android:layout_width="match_parent"
-        android:layout_height="28dp"
-        android:background="#4A5FAF"
-        android:textColor="#FFFFFF"
-        android:gravity="center_vertical"
-        android:paddingStart="12dp"
-        android:text="00:00:00" />
-
-    <!-- TIMELINE TRACKS -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="2"
+        android:layout_height="match_parent"
         android:orientation="vertical">
-        <TextView android:id="@+id/trackV1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:background="#17DDD3" android:text="V1" android:gravity="center_vertical" android:paddingStart="12dp" />
-        <TextView android:id="@+id/trackA1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:background="#F0405F" android:textColor="#FFFFFF" android:text="A1" android:gravity="center_vertical" android:paddingStart="12dp" />
-        <TextView android:id="@+id/trackT1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:background="#A8C845" android:text="T1  New text" android:gravity="center_vertical" android:paddingStart="12dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="65"
+            android:orientation="horizontal">
+
+            <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="7" android:orientation="vertical">
+                <Button android:id="@+id/btnHome" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:background="@android:color/transparent" />
+                <Button android:id="@+id/btnUndo" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:background="@android:color/transparent" />
+                <Button android:id="@+id/btnRedo" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:background="@android:color/transparent" />
+                <Button android:id="@+id/btnKeyframe" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:background="@android:color/transparent" />
+                <Button android:id="@+id/btnScreenshot" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:background="@android:color/transparent" />
+            </LinearLayout>
+
+            <FrameLayout android:id="@+id/previewArea" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="65" />
+
+            <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="28" android:orientation="vertical">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
+                    <Button android:id="@+id/btnAddMedia" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" />
+                    <Button android:id="@+id/btnTrim" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" />
+                    <Button android:id="@+id/btnMusic" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" />
+                    <Button android:id="@+id/btnExport" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" />
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
+                    <Button android:id="@+id/btnUp1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" />
+                    <Button android:id="@+id/btnUp2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" />
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
+                    <Button android:id="@+id/btnPencil" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" />
+                    <Button android:id="@+id/btnFx" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" />
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
+                    <Button android:id="@+id/btnLayer" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" />
+                    <Button android:id="@+id/btnMic" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" />
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
+                    <Button android:id="@+id/btnText" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" />
+                    <Button android:id="@+id/btnPlay" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="35"
+            android:orientation="vertical">
+            <View android:id="@+id/trackTime" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <View android:id="@+id/trackV1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <View android:id="@+id/trackA1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <View android:id="@+id/trackT1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+        </LinearLayout>
     </LinearLayout>
-</LinearLayout>
+</FrameLayout>
