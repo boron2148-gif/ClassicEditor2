@@ -24,6 +24,8 @@ import android.view.ScaleGestureDetector;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.VideoView;
@@ -65,6 +67,9 @@ public class MainActivity extends Activity {
 
     private TimelineView tv;
     private TextView timeText, endText;
+    private SeekBar seek;
+    private TextView playBtn, elapsed, total;
+    private boolean userSeeking = false;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -128,6 +133,70 @@ public class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT));
 
         // ---- Timeline (ruler + tracks, scrolls under fixed playhead) ----
+                // ---- Player controls bar (inside preview) ----
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(0xAA000000);
+        int pad = (int) (0.012f * W);
+        bar.setPadding(pad, 0, pad, 0);
+
+        playBtn = new TextView(this);
+        playBtn.setText("▶");
+        playBtn.setTextColor(0xFFFFFFFF);
+        playBtn.setTextSize(TypedValue.COMPLEX_UNIT_PX, 0.05f * H);
+        playBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) { togglePlay(); }
+        });
+        bar.addView(playBtn, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        elapsed = new TextView(this);
+        elapsed.setText("0:00");
+        elapsed.setTextColor(0xFFFFFFFF);
+        elapsed.setTextSize(TypedValue.COMPLEX_UNIT_PX, 0.035f * H);
+        elapsed.setPadding(pad, 0, 0, 0);
+        bar.addView(elapsed, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        seek = new SeekBar(this);
+        seek.setMax(1000);
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar s, int progress, boolean fromUser) {
+                if (fromUser && !clips.isEmpty()) {
+                    setTimeline((int) ((long) totalMs() * progress / 1000));
+                }
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar s) {
+                userSeeking = true;
+                if (videoView.isPlaying()) videoView.pause();
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar s) {
+                userSeeking = false;
+            }
+        });
+        bar.addView(seek, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        total = new TextView(this);
+        total.setText("0:00");
+        total.setTextColor(0xFFFFFFFF);
+        total.setTextSize(TypedValue.COMPLEX_UNIT_PX, 0.035f * H);
+        bar.addView(total, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        box.addView(bar, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                (int) (0.09f * H), Gravity.BOTTOM));
         tv = new TimelineView(this);
         overlay.addView(tv, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -509,6 +578,12 @@ public class MainActivity extends Activity {
         }
         timeText.setText(fmt(tlTime));
         endText.setText(fmt(totalMs()));
+                elapsed.setText(fmtShort(tlTime));
+        total.setText(fmtShort(totalMs()));
+        playBtn.setText(videoView.isPlaying() ? "II" : "▶");
+        if (!userSeeking && totalMs() > 0) {
+            seek.setProgress((int) ((long) tlTime * 1000 / totalMs()));
+        }
         tv.invalidate();
     }
 
