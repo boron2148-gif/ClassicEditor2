@@ -32,11 +32,9 @@ public class MainActivity extends Activity {
     private static final int PICK_AUDIO = 11;
     private static final int PICK_IMAGE = 12;
 
-    // timeline start / end (fraction of screen width)
     private static final float BAR_L = 0.09f;
     private static final float BAR_R = 1.0f;
 
-    // track rows (fraction of screen height)
     private static final float V1_T = 0.858f, V1_B = 0.904f;
     private static final float A1_T = 0.908f, A1_B = 0.954f;
     private static final float T1_T = 0.958f, T1_B = 0.998f;
@@ -47,12 +45,16 @@ public class MainActivity extends Activity {
     private Uri audioUri;
     private int W, H;
 
-    private int trimStart = 0;
-    private int trimEnd = -1;
+    // clips: each item = {startMs, endMs} of the source video
+    private final ArrayList<int[]> clips = new ArrayList<int[]>();
+    private int cur = 0;
     private int durationMs = 0;
 
+    private final ArrayList<Bitmap> frames = new ArrayList<Bitmap>();
+    private final ArrayList<Integer> frameTimes = new ArrayList<Integer>();
+
     private LinearLayout clipBar;
-    private View dimLeft, dimRight, playhead;
+    private View playhead;
     private TextView timeText, endText;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -86,7 +88,7 @@ public class MainActivity extends Activity {
     }
 
     private void build() {
-        // ---- Video area (black box) ----
+        // ---- Video area ----
         FrameLayout box = new FrameLayout(this);
         place(box, 0.0756f, 0.0184f, 0.7021f, 0.7390f);
 
@@ -98,7 +100,10 @@ public class MainActivity extends Activity {
             @Override
             public void onPrepared(MediaPlayer mp) {
                 durationMs = mp.getDuration();
-                updateDims();
+                clips.clear();
+                clips.add(new int[]{0, durationMs});
+                cur = 0;
+                rebuildClips();
             }
         });
 
@@ -126,34 +131,43 @@ public class MainActivity extends Activity {
         TextView t1 = makeTrack("T1   New text", 0xFFACC546, 0xFF3A4A12);
         place(t1, BAR_L, T1_T, BAR_R, T1_B);
 
-        // ---- Video clip on V1 track ----
+        // ---- Video clips on V1 track ----
         clipBar = new LinearLayout(this);
         clipBar.setOrientation(LinearLayout.HORIZONTAL);
-        clipBar.setBackgroundColor(0xFF17DCD3);
         clipBar.setVisibility(View.GONE);
         clipBar.setOnTouchListener(new View.OnTouchListener() {
             @Override
             public boolean onTouch(View v, MotionEvent e) {
-                if (durationMs > 0) {
-                    float f = e.getX() / v.getWidth();
-                    if (f < 0) f = 0;
-                    if (f > 1) f = 1;
-                    videoView.seekTo((int) (f * durationMs));
+                if (clips.isEmpty()) return true;
+                int total = totalMs();
+                float f = e.getX() / v.getWidth();
+                if (f < 0) f = 0;
+                if (f > 1) f = 1;
+                int t = (int) (f * total);
+                int acc = 0;
+                int idx = clips.size() - 1;
+                int off = 0;
+                for (int i = 0; i < clips.size(); i++) {
+                    int len = clips.get(i)[1] - clips.get(i)[0];
+                    if (t < acc + len || i == clips.size() - 1) {
+                        idx = i;
+                        off = t - acc;
+                        if (off > len) off = len;
+                        break;
+                    }
+                    acc += len;
                 }
+                if (off < 0) off = 0;
+                boolean changed = (idx != cur);
+                cur = idx;
+                videoView.seekTo(clips.get(idx)[0] + off);
+                if (changed) rebuildClips();
                 return true;
             }
         });
         place(clipBar, BAR_L, V1_T, BAR_R, V1_B);
 
-        // dim parts removed by trim
-        dimLeft = new View(this);
-        dimLeft.setBackgroundColor(0xAA000000);
-        place(dimLeft, BAR_L, V1_T, BAR_L, V1_B);
-        dimRight = new View(this);
-        dimRight.setBackgroundColor(0xAA000000);
-        place(dimRight, BAR_R, V1_T, BAR_R, V1_B);
-
-        // playhead
+        // ---- Playhead ----
         playhead = new View(this);
         playhead.setBackgroundColor(0xFFD0182C);
         place(playhead, BAR_L, 0.844f, BAR_L + 0.003f, 1.0f);
@@ -165,7 +179,7 @@ public class MainActivity extends Activity {
         msg("Key frame", 0.012f, 0.429f, 0.066f, 0.616f);
         msg("Screenshot", 0.012f, 0.656f, 0.066f, 0.810f);
 
-        // ---- Right panel row 1 ----
+        // ---- Right panel ----
         btn(0.724f, 0.012f, 0.793f, 0.135f, new Runnable() {
             public void run() { showAddMenu(); }
         });
@@ -177,21 +191,17 @@ public class MainActivity extends Activity {
         });
         msg("Export", 0.925f, 0.012f, 0.984f, 0.135f);
 
-        // Row 2
         msg("Up 1", 0.726f, 0.154f, 0.849f, 0.251f);
         msg("Up 2", 0.852f, 0.154f, 0.979f, 0.251f);
 
-        // Row 3
         msg("Pencil", 0.724f, 0.295f, 0.850f, 0.407f);
         msg("FX", 0.855f, 0.295f, 0.980f, 0.407f);
 
-        // Row 4
         btn(0.727f, 0.447f, 0.852f, 0.576f, new Runnable() {
             public void run() { showLayerMenu(); }
         });
         msg("Mic", 0.858f, 0.447f, 0.980f, 0.576f);
 
-        // Row 5
         msg("Text", 0.726f, 0.613f, 0.851f, 0.759f);
         btn(0.856f, 0.613f, 0.981f, 0.759f, new Runnable() {
             public void run() { togglePlay(); }
@@ -200,6 +210,7 @@ public class MainActivity extends Activity {
         handler.post(ticker);
     }
 
+    // ---------- helpers ----------
     private TextView makeText(int bg, int fg, float top, float bottom) {
         TextView t = new TextView(this);
         t.setBackgroundColor(bg);
@@ -249,64 +260,149 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void toast(String s) {
+        Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+    }
+
     private String fmt(int ms) {
         if (ms < 0) ms = 0;
         return String.format(Locale.US, "%02d.%02d.%02d",
                 ms / 60000, (ms / 1000) % 60, (ms % 1000) / 10);
     }
 
-    // ---- Timeline updates ----
-    private void updateTimeline() {
-        if (videoView == null) return;
-        int pos = videoView.getCurrentPosition();
+    // ---------- clip math ----------
+    private int totalMs() {
+        int t = 0;
+        for (int[] c : clips) t += c[1] - c[0];
+        return t;
+    }
 
-        if (videoView.isPlaying() && trimEnd > 0 && pos >= trimEnd) {
-            videoView.pause();
-            videoView.seekTo(trimEnd);
-            pos = trimEnd;
+    private int timelineMs(int pos) {
+        int t = 0;
+        for (int i = 0; i < cur && i < clips.size(); i++) {
+            int[] c = clips.get(i);
+            t += c[1] - c[0];
         }
+        int[] c = clips.get(cur);
+        int off = pos - c[0];
+        if (off < 0) off = 0;
+        if (off > c[1] - c[0]) off = c[1] - c[0];
+        return t + off;
+    }
 
-        timeText.setText(fmt(pos));
+    // ---------- timeline drawing ----------
+    private void rebuildClips() {
+        clipBar.removeAllViews();
+        if (clips.isEmpty()) return;
+        clipBar.setVisibility(View.VISIBLE);
 
-        if (durationMs > 0) {
-            float barW = (BAR_R - BAR_L) * W;
-            float f = pos / (float) durationMs;
-            if (f > 1) f = 1;
-            playhead.setTranslationX(f * barW);
+        int gap = (int) (0.002f * W);
+        int border = (int) (0.004f * W);
+
+        for (int i = 0; i < clips.size(); i++) {
+            int[] c = clips.get(i);
+            boolean selected = (i == cur);
+
+            FrameLayout seg = new FrameLayout(this);
+            seg.setBackgroundColor(selected ? 0xFFFFFFFF : 0xFF17DCD3);
+            int pad = selected ? border : 0;
+            seg.setPadding(pad, pad, pad, pad);
+
+            LinearLayout strip = new LinearLayout(this);
+            strip.setOrientation(LinearLayout.HORIZONTAL);
+            strip.setBackgroundColor(0xFF17DCD3);
+
+            ArrayList<Bitmap> use = new ArrayList<Bitmap>();
+            for (int k = 0; k < frames.size(); k++) {
+                int ft = frameTimes.get(k);
+                if (ft >= c[0] && ft <= c[1]) use.add(frames.get(k));
+            }
+            if (use.isEmpty() && !frames.isEmpty()) {
+                int best = 0;
+                int bestDist = Integer.MAX_VALUE;
+                for (int k = 0; k < frames.size(); k++) {
+                    int d = Math.abs(frameTimes.get(k) - c[0]);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        best = k;
+                    }
+                }
+                use.add(frames.get(best));
+            }
+            for (Bitmap bm : use) {
+                ImageView iv = new ImageView(this);
+                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                iv.setImageBitmap(bm);
+                strip.addView(iv, new LinearLayout.LayoutParams(0,
+                        LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+            }
+            seg.addView(strip, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT));
+
+            float weight = (float) Math.max(1, c[1] - c[0]);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.MATCH_PARENT, weight);
+            lp.leftMargin = gap;
+            lp.rightMargin = gap;
+            clipBar.addView(seg, lp);
         }
     }
 
-    private void updateDims() {
-        if (durationMs <= 0) return;
-        int end = trimEnd > 0 ? trimEnd : durationMs;
-        float barW = (BAR_R - BAR_L) * W;
+    private void updateTimeline() {
+        if (videoView == null || clips.isEmpty()) return;
+        int pos = videoView.getCurrentPosition();
+        int[] c = clips.get(cur);
 
-        FrameLayout.LayoutParams a = (FrameLayout.LayoutParams) dimLeft.getLayoutParams();
-        a.width = (int) (barW * trimStart / durationMs);
-        dimLeft.setLayoutParams(a);
+        if (videoView.isPlaying()) {
+            if (pos >= c[1]) {
+                if (cur + 1 < clips.size()) {
+                    cur++;
+                    videoView.seekTo(clips.get(cur)[0]);
+                    rebuildClips();
+                } else {
+                    videoView.pause();
+                    videoView.seekTo(c[1]);
+                }
+            } else if (pos < c[0]) {
+                videoView.seekTo(c[0]);
+            }
+        }
 
-        FrameLayout.LayoutParams b = (FrameLayout.LayoutParams) dimRight.getLayoutParams();
-        b.leftMargin = (int) (BAR_L * W + barW * end / durationMs);
-        b.width = (int) (barW * (durationMs - end) / durationMs);
-        dimRight.setLayoutParams(b);
+        c = clips.get(cur);
+        if (pos < c[0]) pos = c[0];
+        if (pos > c[1]) pos = c[1];
 
-        endText.setText(fmt(end - trimStart));
+        int tl = timelineMs(pos);
+        int total = totalMs();
+        timeText.setText(fmt(tl));
+        endText.setText(fmt(total));
+
+        if (total > 0) {
+            float barW = (BAR_R - BAR_L) * W;
+            playhead.setTranslationX(barW * tl / (float) total);
+        }
     }
 
     private void loadThumbs(final Uri uri) {
         new Thread(new Runnable() {
             @Override
             public void run() {
-                final ArrayList<Bitmap> list = new ArrayList<Bitmap>();
+                final ArrayList<Bitmap> fl = new ArrayList<Bitmap>();
+                final ArrayList<Integer> tl = new ArrayList<Integer>();
                 try {
                     MediaMetadataRetriever r = new MediaMetadataRetriever();
                     r.setDataSource(MainActivity.this, uri);
                     String d = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
                     long dur = Long.parseLong(d);
-                    for (int i = 0; i < 6; i++) {
-                        Bitmap bm = r.getFrameAtTime(dur * 1000L * i / 6L,
+                    for (int i = 0; i < 12; i++) {
+                        long ms = dur * i / 12L;
+                        Bitmap bm = r.getFrameAtTime(ms * 1000L,
                                 MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
-                        if (bm != null) list.add(bm);
+                        if (bm != null) {
+                            fl.add(bm);
+                            tl.add((int) ms);
+                        }
                     }
                     r.release();
                 } catch (Exception e) {
@@ -315,52 +411,90 @@ public class MainActivity extends Activity {
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
-                        clipBar.removeAllViews();
-                        for (Bitmap bm : list) {
-                            ImageView iv = new ImageView(MainActivity.this);
-                            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                            iv.setImageBitmap(bm);
-                            clipBar.addView(iv, new LinearLayout.LayoutParams(0,
-                                    LinearLayout.LayoutParams.MATCH_PARENT, 1f));
-                        }
+                        frames.clear();
+                        frameTimes.clear();
+                        frames.addAll(fl);
+                        frameTimes.addAll(tl);
+                        rebuildClips();
                     }
                 });
             }
         }).start();
     }
 
-    // ---- Menus ----
+    // ---------- Trim ----------
     private void showTrimMenu() {
-        if (durationMs <= 0) {
-            Toast.makeText(this, "Pehle video chuno", Toast.LENGTH_SHORT).show();
+        if (clips.isEmpty()) {
+            toast("Pehle video chuno");
             return;
         }
-        String[] items = {"Trim Start", "Trim End", "Split Clip"};
+        String[] items = {"Trim Start", "Trim End", "Split Clip", "Delete Clip"};
         new AlertDialog.Builder(this)
                 .setTitle("Trim")
                 .setItems(items, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
-                        int pos = videoView.getCurrentPosition();
-                        if (which == 0) {
-                            trimStart = pos;
-                            updateDims();
-                            Toast.makeText(MainActivity.this,
-                                    "Start set", Toast.LENGTH_SHORT).show();
-                        } else if (which == 1) {
-                            trimEnd = pos;
-                            updateDims();
-                            Toast.makeText(MainActivity.this,
-                                    "End set", Toast.LENGTH_SHORT).show();
-                        } else {
-                            Toast.makeText(MainActivity.this,
-                                    "Split Clip jaldi aayega", Toast.LENGTH_SHORT).show();
-                        }
+                        if (which == 0) trimStart();
+                        else if (which == 1) trimEnd();
+                        else if (which == 2) splitClip();
+                        else deleteClip();
                     }
                 })
                 .show();
     }
 
+    private void trimStart() {
+        int pos = videoView.getCurrentPosition();
+        int[] c = clips.get(cur);
+        if (pos >= c[0] && pos < c[1] - 200) {
+            c[0] = pos;
+            videoView.seekTo(pos);
+            rebuildClips();
+            toast("Start set");
+        } else {
+            toast("Lal line ko is clip ke andar rakho");
+        }
+    }
+
+    private void trimEnd() {
+        int pos = videoView.getCurrentPosition();
+        int[] c = clips.get(cur);
+        if (pos > c[0] + 200 && pos <= c[1]) {
+            c[1] = pos;
+            rebuildClips();
+            toast("End set");
+        } else {
+            toast("Lal line ko is clip ke andar rakho");
+        }
+    }
+
+    private void splitClip() {
+        int pos = videoView.getCurrentPosition();
+        int[] c = clips.get(cur);
+        if (pos > c[0] + 200 && pos < c[1] - 200) {
+            clips.add(cur + 1, new int[]{pos, c[1]});
+            c[1] = pos;
+            cur = cur + 1;
+            rebuildClips();
+            toast("Clip split ho gayi");
+        } else {
+            toast("Lal line ko clip ke beech me rakho");
+        }
+    }
+
+    private void deleteClip() {
+        if (clips.size() <= 1) {
+            toast("Aakhri clip delete nahi hoti");
+            return;
+        }
+        clips.remove(cur);
+        if (cur >= clips.size()) cur = clips.size() - 1;
+        videoView.seekTo(clips.get(cur)[0]);
+        rebuildClips();
+        toast("Clip delete ho gayi");
+    }
+
+    // ---------- Menus ----------
     private void showAddMenu() {
         String[] items = {"Video", "Image"};
         new AlertDialog.Builder(this)
@@ -396,16 +530,22 @@ public class MainActivity extends Activity {
     }
 
     private void togglePlay() {
-        if (durationMs <= 0) {
-            Toast.makeText(this, "Pehle + se video chuno", Toast.LENGTH_SHORT).show();
+        if (clips.isEmpty()) {
+            toast("Pehle + se video chuno");
             return;
         }
         if (videoView.isPlaying()) {
             videoView.pause();
         } else {
             int pos = videoView.getCurrentPosition();
-            if (pos < trimStart || (trimEnd > 0 && pos >= trimEnd)) {
-                videoView.seekTo(trimStart);
+            int[] c = clips.get(cur);
+            if (pos >= c[1] - 50 && cur == clips.size() - 1) {
+                cur = 0;
+                c = clips.get(0);
+                rebuildClips();
+                videoView.seekTo(c[0]);
+            } else if (pos < c[0] || pos >= c[1] - 50) {
+                videoView.seekTo(c[0]);
             }
             videoView.start();
         }
@@ -418,22 +558,23 @@ public class MainActivity extends Activity {
 
         if (requestCode == PICK_VIDEO) {
             imageLayer.setVisibility(View.GONE);
-            trimStart = 0;
-            trimEnd = -1;
+            clips.clear();
+            frames.clear();
+            frameTimes.clear();
+            cur = 0;
             durationMs = 0;
             clipBar.removeAllViews();
-            clipBar.setVisibility(View.VISIBLE);
             videoView.setVideoURI(data.getData());
             videoView.seekTo(1);
             loadThumbs(data.getData());
-            Toast.makeText(this, "Video add ho gaya", Toast.LENGTH_SHORT).show();
+            toast("Video add ho gaya");
         } else if (requestCode == PICK_AUDIO) {
             audioUri = data.getData();
-            Toast.makeText(this, "Music add ho gaya", Toast.LENGTH_SHORT).show();
+            toast("Music add ho gaya");
         } else if (requestCode == PICK_IMAGE) {
             imageLayer.setImageURI(data.getData());
             imageLayer.setVisibility(View.VISIBLE);
-            Toast.makeText(this, "Image add ho gayi", Toast.LENGTH_SHORT).show();
+            toast("Image add ho gayi");
         }
     }
 }
