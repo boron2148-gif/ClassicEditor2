@@ -10,62 +10,8 @@
         android:scaleType="fitXY"
         android:src="@drawable/editor_ui" />
 
-    <LinearLayout
+    <FrameLayout
+        android:id="@+id/overlay"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="65"
-            android:orientation="horizontal">
-
-            <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="7" android:orientation="vertical">
-                <Button android:id="@+id/btnHome" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:background="@android:color/transparent" />
-                <Button android:id="@+id/btnUndo" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:background="@android:color/transparent" />
-                <Button android:id="@+id/btnRedo" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:background="@android:color/transparent" />
-                <Button android:id="@+id/btnKeyframe" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:background="@android:color/transparent" />
-                <Button android:id="@+id/btnScreenshot" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:background="@android:color/transparent" />
-            </LinearLayout>
-
-            <FrameLayout android:id="@+id/previewArea" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="65" />
-
-            <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="28" android:orientation="vertical">
-                <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
-                    <Button android:id="@+id/btnAddMedia" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" />
-                    <Button android:id="@+id/btnTrim" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" />
-                    <Button android:id="@+id/btnMusic" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" />
-                    <Button android:id="@+id/btnExport" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" />
-                </LinearLayout>
-                <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
-                    <Button android:id="@+id/btnUp1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" />
-                    <Button android:id="@+id/btnUp2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" />
-                </LinearLayout>
-                <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
-                    <Button android:id="@+id/btnPencil" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" />
-                    <Button android:id="@+id/btnFx" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" />
-                </LinearLayout>
-                <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
-                    <Button android:id="@+id/btnLayer" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" />
-                    <Button android:id="@+id/btnMic" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" />
-                </LinearLayout>
-                <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
-                    <Button android:id="@+id/btnText" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" />
-                    <Button android:id="@+id/btnPlay" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" />
-                </LinearLayout>
-            </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="35"
-            android:orientation="vertical">
-            <View android:id="@+id/trackTime" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
-            <View android:id="@+id/trackV1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
-            <View android:id="@+id/trackA1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
-            <View android:id="@+id/trackT1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
-        </LinearLayout>
-    </LinearLayout>
+        android:layout_height="match_parent" />
 </FrameLayout>
