@@ -37,16 +37,17 @@ public class MainActivity extends Activity {
     private static final int PICK_AUDIO = 11;
     private static final int PICK_IMAGE = 12;
 
-    // timeline layout (fractions of screen)
+    // timeline layout (fractions of screen) - small mode
     private static final float PH = 0.413f;      // playhead x
     private static final float VX0 = 0.0762f;    // timeline left edge
     private static final float TOP = 0.790f;     // ruler top
     private static final float RULER_B = 0.846f; // ruler bottom
     private static final float V1_T = 0.858f, V1_B = 0.904f;
-    private static final float A1_T = 0.908f, A1_B = 0.954f;
-    private static final float T1_T = 0.958f, T1_B = 0.998f;
+    private static final float A1_T = 0.908f;
+    private static final float T1_T = 0.958f;
 
     private FrameLayout overlay;
+    private FrameLayout box;
     private VideoView videoView;
     private ImageView imageLayer;
     private Uri audioUri;
@@ -64,7 +65,7 @@ public class MainActivity extends Activity {
     private final ArrayList<Integer> frameTimes = new ArrayList<Integer>();
 
     private TimelineView tv;
-    private TextView timeText, endText;
+    private TextView timeText, endText, expandBtn;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -100,7 +101,7 @@ public class MainActivity extends Activity {
         ppm = 0.09f * W / 1000f;
 
         // ---- Video area ----
-        FrameLayout box = new FrameLayout(this);
+        box = new FrameLayout(this);
         place(box, 0.0756f, 0.0184f, 0.7021f, 0.7390f);
 
         videoView = new VideoView(this);
@@ -127,7 +128,7 @@ public class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
 
-        // ---- Timeline (ruler + tracks, scrolls under fixed playhead) ----
+        // ---- Timeline ----
         tv = new TimelineView(this);
         overlay.addView(tv, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -141,6 +142,18 @@ public class MainActivity extends Activity {
         endText = makeText(0xFFFF551B, 0xFF222222, 0.790f, 0.842f);
         place(endText, 0.885f, 0.790f, 0.985f, 0.842f);
         endText.setText(fmt(0));
+
+        // ---- Expand button (black strip, left) ----
+        expandBtn = new TextView(this);
+        expandBtn.setText("▲");
+        expandBtn.setTextColor(0xFFFFFFFF);
+        expandBtn.setGravity(Gravity.CENTER);
+        expandBtn.setTextSize(TypedValue.COMPLEX_UNIT_PX, 0.06f * H);
+        expandBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) { toggleExpand(true); }
+        });
+        place(expandBtn, 0.012f, 0.83f, 0.066f, 0.985f);
 
         // ---- Left bar ----
         msg("Home", 0.012f, 0.006f, 0.066f, 0.123f);
@@ -180,15 +193,52 @@ public class MainActivity extends Activity {
         handler.post(ticker);
     }
 
+    // ================= expand / collapse =================
+    private void toggleExpand(final boolean e) {
+        handler.post(new Runnable() {
+            @Override
+            public void run() {
+                if (e == tv.expanded) return;
+                tv.expanded = e;
+                tv.scrollY = 0;
+
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) box.getLayoutParams();
+                if (e) {
+                    lp.height = (int) ((0.42f - 0.0184f) * H);
+                } else {
+                    lp.height = (int) ((0.739f - 0.0184f) * H);
+                }
+                box.setLayoutParams(lp);
+
+                if (e) {
+                    tv.bringToFront();
+                    expandBtn.setVisibility(View.GONE);
+                } else {
+                    overlay.removeView(tv);
+                    overlay.addView(tv, 1, new FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.MATCH_PARENT));
+                    expandBtn.setVisibility(View.VISIBLE);
+                }
+                tv.invalidate();
+            }
+        });
+    }
+
     // ================= Timeline view =================
     private class TimelineView extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Rect src = new Rect();
         private final RectF dst = new RectF();
         private final ScaleGestureDetector sgd;
-        private float downX, lastX;
+        private float downX, lastX, downY, lastY;
         private boolean moved;
-        private int mode; // 0 none, 1 scroll, 2 trim left, 3 trim right
+        // 0 none, 1 scroll time, 2 trim left, 3 trim right, 4 undecided, 5 scroll tracks
+        private int mode;
+
+        boolean expanded = false;
+        float scrollY = 0;
+        float rowScale = 1f;
 
         TimelineView(Context c) {
             super(c);
@@ -196,15 +246,50 @@ public class MainActivity extends Activity {
                     new ScaleGestureDetector.SimpleOnScaleGestureListener() {
                         @Override
                         public boolean onScale(ScaleGestureDetector d) {
-                            ppm *= d.getScaleFactor();
-                            float mn = 0.01f * W / 1000f;
-                            float mx = 0.5f * W / 1000f;
-                            if (ppm < mn) ppm = mn;
-                            if (ppm > mx) ppm = mx;
+                            if (expanded && d.getCurrentSpanY() > d.getCurrentSpanX() * 1.3f) {
+                                rowScale *= d.getScaleFactor();
+                                if (rowScale < 0.6f) rowScale = 0.6f;
+                                if (rowScale > 2.2f) rowScale = 2.2f;
+                                clampScroll();
+                            } else {
+                                ppm *= d.getScaleFactor();
+                                float mn = 0.01f * W / 1000f;
+                                float mx = 0.5f * W / 1000f;
+                                if (ppm < mn) ppm = mn;
+                                if (ppm > mx) ppm = mx;
+                            }
                             invalidate();
                             return true;
                         }
                     });
+        }
+
+        // ---- geometry ----
+        private float panelTop() { return 0.42f * H; }
+        private float toolbarB() { return 0.50f * H; }
+        private float rulerTopPx() { return expanded ? toolbarB() : TOP * H; }
+        private float rulerBotPx() { return expanded ? 0.56f * H : RULER_B * H; }
+        private float tracksTopPx() { return expanded ? 0.56f * H : 0.854f * H; }
+        private int rowCount() { return expanded ? 6 : 3; }
+        private float rowHPx() {
+            return expanded ? 0.12f * H * rowScale : (V1_B - V1_T) * H;
+        }
+
+        private float rowTopPx(int i) {
+            if (!expanded) {
+                float[] t = {V1_T, A1_T, T1_T};
+                return t[i] * H;
+            }
+            return 0.56f * H + 0.01f * H + i * (rowHPx() + 0.01f * H) - scrollY;
+        }
+
+        private float rowBotPx(int i) { return rowTopPx(i) + rowHPx(); }
+
+        private void clampScroll() {
+            float mx = rowCount() * (rowHPx() + 0.01f * H) + 0.01f * H - (H - 0.56f * H);
+            if (mx < 0) mx = 0;
+            if (scrollY > mx) scrollY = mx;
+            if (scrollY < 0) scrollY = 0;
         }
 
         @Override
@@ -213,12 +298,31 @@ public class MainActivity extends Activity {
             float phx = PH * W;
             float vx0 = VX0 * W;
 
+            if (expanded) {
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(0xFF2A2A2A);
+                c.drawRect(0, panelTop(), W, H, p);
+                p.setColor(0xFF1C1C1C);
+                c.drawRect(0, panelTop(), W, toolbarB(), p);
+                p.setColor(0xFFFFFFFF);
+                p.setTextSize(0.05f * H);
+                c.drawText(videoView.isPlaying() ? "II" : "▶",
+                        0.02f * W, toolbarB() - 0.018f * H, p);
+                p.setTextSize(0.04f * H);
+                c.drawText(fmt(tlTime) + " / " + fmt(totalMs()),
+                        0.10f * W, toolbarB() - 0.02f * H, p);
+                p.setTextSize(0.05f * H);
+                c.drawText("▼", 0.94f * W, toolbarB() - 0.018f * H, p);
+            }
+
             // ---- ruler ----
+            float rl = expanded ? 0 : 0.0686f * W;
+            float rr = expanded ? W : 0.989f * W;
             c.save();
-            c.clipRect(0.0686f * W, TOP * H, 0.989f * W, RULER_B * H);
+            c.clipRect(rl, rulerTopPx(), rr, rulerBotPx());
             p.setStyle(Paint.Style.FILL);
             p.setColor(0xFF4C5EA8);
-            c.drawRect(0.0686f * W, TOP * H, 0.989f * W, RULER_B * H, p);
+            c.drawRect(rl, rulerTopPx(), rr, rulerBotPx(), p);
             long left = (long) (tlTime - phx / ppm);
             long right = (long) (tlTime + (W - phx) / ppm);
             long step = pickStep();
@@ -228,29 +332,33 @@ public class MainActivity extends Activity {
             p.setTextSize(0.03f * H);
             for (long t = t0; t <= right; t += step) {
                 float x = tx(t);
-                c.drawLine(x, RULER_B * H - 0.025f * H, x, RULER_B * H, p);
-                c.drawText(fmtShort(t), x + 0.004f * W, (TOP + 0.036f) * H, p);
+                c.drawLine(x, rulerBotPx() - 0.025f * H, x, rulerBotPx(), p);
+                c.drawText(fmtShort(t), x + 0.004f * W, rulerTopPx() + 0.036f * H, p);
             }
             c.restore();
 
             // ---- tracks ----
             c.save();
-            c.clipRect(vx0, 0.854f * H, W, H);
-            float[][] rows = {{V1_T, V1_B}, {A1_T, A1_B}, {T1_T, T1_B}};
-            int[] colors = {0xFFBFEFEC, 0xFFF5C3CD, 0xFFDCE7B0};
-            String[] names = {"V1", "A1", "T1"};
+            c.clipRect(vx0, tracksTopPx(), W, H);
+            int[] colS = {0xFFBFEFEC, 0xFFF5C3CD, 0xFFDCE7B0};
+            String[] namS = {"V1", "A1", "T1"};
+            int[] colE = {0xFFBFEFEC, 0xFFBFEFEC, 0xFFF5C3CD, 0xFFF5C3CD, 0xFFDCE7B0, 0xFFDCE7B0};
+            String[] namE = {"V1", "V2", "A1", "A2", "T1", "T2"};
             p.setTextSize(0.026f * H);
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < rowCount(); i++) {
+                float top = rowTopPx(i);
+                float bot = rowBotPx(i);
+                if (bot < tracksTopPx() || top > H) continue;
                 p.setStyle(Paint.Style.FILL);
-                p.setColor(colors[i]);
-                c.drawRect(vx0, rows[i][0] * H, W, rows[i][1] * H, p);
+                p.setColor(expanded ? colE[i] : colS[i]);
+                c.drawRect(vx0, top, W, bot, p);
                 p.setColor(0xFF555555);
-                c.drawText(names[i], vx0 + 0.008f * W,
-                        rows[i][1] * H - 0.012f * H, p);
+                c.drawText(expanded ? namE[i] : namS[i], vx0 + 0.008f * W,
+                        bot - 0.012f * H, p);
             }
 
-            // clips on V1
-            float rowT = V1_T * H, rowB = V1_B * H;
+            // clips on V1 (row 0)
+            float rowT = rowTopPx(0), rowB = rowBotPx(0);
             int start = 0;
             for (int i = 0; i < clips.size(); i++) {
                 int[] cl = clips.get(i);
@@ -279,7 +387,8 @@ public class MainActivity extends Activity {
             // ---- playhead ----
             p.setStyle(Paint.Style.FILL);
             p.setColor(0xFFD0182C);
-            c.drawRect(phx - 0.0015f * W, RULER_B * H, phx + 0.0015f * W, H, p);
+            float pt = expanded ? toolbarB() : RULER_B * H;
+            c.drawRect(phx - 0.0015f * W, pt, phx + 0.0015f * W, H, p);
         }
 
         private void drawClip(Canvas c, int[] cl, float x0, float x1, float t, float b) {
@@ -322,6 +431,22 @@ public class MainActivity extends Activity {
             c.restore();
         }
 
+        private void tapAt(float x, float y) {
+            int newSel = -1;
+            float rt = rowTopPx(0);
+            float rb = rowBotPx(0);
+            if (y >= rt - 0.015f * H && y <= rb + 0.015f * H && y >= tracksTopPx()) {
+                for (int i = 0; i < clips.size(); i++) {
+                    float[] xs = clipX(i);
+                    if (x >= xs[0] && x <= xs[1]) {
+                        newSel = i;
+                        break;
+                    }
+                }
+            }
+            sel = newSel;
+        }
+
         @Override
         public boolean onTouchEvent(MotionEvent e) {
             sgd.onTouchEvent(e);
@@ -330,38 +455,80 @@ public class MainActivity extends Activity {
                 return true;
             }
             int a = e.getActionMasked();
+            float x = e.getX();
+            float y = e.getY();
+
             if (a == MotionEvent.ACTION_DOWN) {
-                if (e.getY() < TOP * H || e.getX() < 0.0686f * W || clips.isEmpty()) {
-                    return false;
+                if (expanded) {
+                    if (y < panelTop()) return false;
+                    if (y < toolbarB()) {
+                        mode = 0;
+                        if (x < 0.10f * W) togglePlay();
+                        else if (x > 0.90f * W) toggleExpand(false);
+                        return true;
+                    }
+                    if (clips.isEmpty()) {
+                        mode = 0;
+                        return true;
+                    }
+                    downX = x;
+                    lastX = x;
+                    downY = y;
+                    lastY = y;
+                    moved = false;
+                    mode = 4;
+                } else {
+                    if (y < TOP * H || x < 0.0686f * W || clips.isEmpty()) return false;
+                    downX = x;
+                    lastX = x;
+                    downY = y;
+                    lastY = y;
+                    moved = false;
+                    mode = 1;
                 }
-                downX = e.getX();
-                lastX = downX;
-                moved = false;
-                mode = 1;
-                float y = e.getY();
+
                 if (sel >= 0 && sel < clips.size()
-                        && y >= V1_T * H - 0.02f * H && y <= V1_B * H + 0.02f * H) {
+                        && y >= rowTopPx(0) - 0.02f * H && y <= rowBotPx(0) + 0.02f * H
+                        && y >= tracksTopPx()) {
                     float[] xs = clipX(sel);
                     float hit = 0.03f * W;
                     if (Math.abs(downX - xs[0]) < hit) mode = 2;
                     else if (Math.abs(downX - xs[1]) < hit) mode = 3;
                 }
-                if (mode == 1 && videoView.isPlaying()) videoView.pause();
+                if ((mode == 1 || mode == 4) && videoView.isPlaying()) videoView.pause();
                 return true;
+
             } else if (a == MotionEvent.ACTION_MOVE) {
                 if (e.getPointerCount() > 1) return true;
-                float dx = e.getX() - lastX;
-                lastX = e.getX();
-                if (Math.abs(e.getX() - downX) > 0.01f * W) moved = true;
+                if (mode == 4) {
+                    float adx = Math.abs(x - downX);
+                    float ady = Math.abs(y - downY);
+                    if (Math.max(adx, ady) > 0.012f * W) {
+                        moved = true;
+                        mode = (ady > adx) ? 5 : 1;
+                    }
+                }
+                if (Math.abs(x - downX) > 0.01f * W) moved = true;
+
                 if (mode == 1) {
+                    float dx = x - lastX;
+                    lastX = x;
                     setTimeline(tlTime - Math.round(dx / ppm));
+                } else if (mode == 5) {
+                    float dy = y - lastY;
+                    lastY = y;
+                    scrollY -= dy;
+                    clampScroll();
                 } else if (mode == 2 || mode == 3) {
+                    float dx = x - lastX;
+                    lastX = x;
                     trimBy(mode, Math.round(dx / ppm));
                 }
                 invalidate();
                 return true;
+
             } else if (a == MotionEvent.ACTION_UP) {
-                if (mode == 1 && !moved) tapAt(e.getX(), e.getY());
+                if ((mode == 1 || mode == 4) && !moved) tapAt(x, y);
                 mode = 0;
                 invalidate();
                 return true;
@@ -454,20 +621,6 @@ public class MainActivity extends Activity {
         tlTime = t;
     }
 
-    private void tapAt(float x, float y) {
-        int newSel = -1;
-        if (y >= V1_T * H - 0.015f * H && y <= V1_B * H + 0.015f * H) {
-            for (int i = 0; i < clips.size(); i++) {
-                float[] xs = clipX(i);
-                if (x >= xs[0] && x <= xs[1]) {
-                    newSel = i;
-                    break;
-                }
-            }
-        }
-        sel = newSel;
-    }
-
     private void trimBy(int mode, int dMs) {
         if (sel < 0 || sel >= clips.size()) return;
         int[] c = clips.get(sel);
@@ -523,8 +676,8 @@ public class MainActivity extends Activity {
                     r.setDataSource(MainActivity.this, uri);
                     String d = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
                     long dur = Long.parseLong(d);
-                    for (int i = 0; i < 16; i++) {
-                        long ms = dur * i / 16L;
+                    for (int i = 0; i < 20; i++) {
+                        long ms = dur * i / 20L;
                         Bitmap bm = r.getFrameAtTime(ms * 1000L,
                                 MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
                         if (bm != null) {
