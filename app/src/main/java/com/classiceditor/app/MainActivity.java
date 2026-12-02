@@ -175,10 +175,10 @@ msg("Text", 0.7453f, 0.3548f, 0.8078f, 0.4678f);
 msg("Pencil", 0.7453f, 0.4730f, 0.8078f, 0.5896f); 
 btn(0.8125f, 0.358f, 0.9086f, 0.570f, new Runnable() {
     public void run() {
-        new LayerPopup(MainActivity.this, new LayerPopup.Listener() {
+        new LayerPopup(MainActivity.this, overlay, W, H, new LayerPopup.Listener() {
             @Override public void onVideoLayer() { pickFile("video/*", PICK_VIDEO); }
             @Override public void onImageLayer() { pickFile("image/*", PICK_IMAGE); }
-        }).showAt(overlay, (int) (0.8606f * W), (int) (0.358f * H));
+        }).show();
     }
 });
 // ---- Play / Pause icon (on the round button) ----
