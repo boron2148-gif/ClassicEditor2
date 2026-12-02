@@ -182,7 +182,9 @@ expandBtn.setOnClickListener(new View.OnClickListener() {
 place(expandBtn, 0.029f, 0.8626f, 0.0695f, 0.998f);
 allBtns.add(expandBtn);
 // ---- Left bar ----
-msg("Home", 0.029f, 0.000f, 0.0695f, 0.153f);
+btn(0.029f, 0.000f, 0.0695f, 0.153f, new Runnable() {
+    public void run() { goHome(); }
+});
         // ---- Home icon (small, white) on the Home box ----
         ImageView homeIcon = new ImageView(this);
         homeIcon.setImageResource(R.drawable.home_icon);
@@ -969,6 +971,31 @@ private void msg(final String text, float l, float t, float r, float b) {
     btn(l, t, r, b, new Runnable() {
           public void run() { toast(text); }
     });
+}
+private void goHome() {
+    if (clips.isEmpty()) { openHome(); return; }
+    new AlertDialog.Builder(this)
+        .setTitle("Home par jao?")
+        .setMessage("Home par jaoge to ye project band ho jayega.")
+        .setPositiveButton("Home", new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface d, int which) { openHome(); }
+        })
+        .setNegativeButton("Rukho", null)
+        .show();
+}
+private void openHome() {
+    handler.removeCallbacks(ticker);
+    videoView.stopPlayback();
+    layerVideo.stopPlayback();
+    Intent i = new Intent(this, HomeActivity.class);
+    i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+    startActivity(i);
+    finish();
+}
+@Override
+public void onBackPressed() {
+    goHome();
 }
 private void toast(String s) {
         Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
