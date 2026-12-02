@@ -192,7 +192,7 @@ public class MainActivity extends Activity {
         playIcon = new ImageView(this);
         playIcon.setImageResource(R.drawable.play_icon);
         playIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        int sz = (int) (0.07f * W);
+        int sz = (int) (0.05f * W);
         FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(sz, sz);
         pl.leftMargin = (int) (0.9156f * W - sz / 2f);
         pl.topMargin = (int) (0.522f * H - sz / 2f);
