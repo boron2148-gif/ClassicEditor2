@@ -145,6 +145,11 @@ public class MainActivity extends Activity {
     private String activeLayerUri = null;
     private String activeImageUri = null;
 
+    // Normalized positions (0..1 relative to canvas) after user drags
+    private Float pipNormX = null, pipNormY = null;
+    private Float imgNormX = null, imgNormY = null;
+    private Float txtNormX = null, txtNormY = null;
+
     private float aspect = 16f / 9f;
     private TextView aspectBtn;
     private ImageView imageLayer;
@@ -263,12 +268,14 @@ public class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 Gravity.CENTER));
+        enableLayerDrag(imageLayer, "image");
 
         layerVideo = new VideoView(this);
         layerVideo.setZOrderMediaOverlay(true);
         layerVideo.setVisibility(View.GONE);
         canvas.addView(layerVideo, new FrameLayout.LayoutParams(10, 10,
                 Gravity.BOTTOM | Gravity.RIGHT));
+        enableLayerDrag(layerVideo, "pip");
 
         layerVideo.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
             @Override
@@ -291,9 +298,10 @@ public class MainActivity extends Activity {
         textOverlay.setTextSize(TypedValue.COMPLEX_UNIT_PX, 0.05f * H);
         textOverlay.setVisibility(View.GONE);
         canvas.addView(textOverlay, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.CENTER));
+        enableLayerDrag(textOverlay, "text");
 
         // ---- Timeline ----
         tv = new TimelineView(this);
@@ -410,6 +418,83 @@ public class MainActivity extends Activity {
         handler.post(ticker);
     }
 
+    // ================= Draggable layer support inside canvas =================
+    private void enableLayerDrag(final View target, final String kind) {
+        target.setOnTouchListener(new View.OnTouchListener() {
+            private float startRawX, startRawY;
+            private float origTx, origTy;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent ev) {
+                if (v.getVisibility() != View.VISIBLE) return false;
+                int cw = canvas.getWidth();
+                int ch = canvas.getHeight();
+                int vw = v.getWidth();
+                int vh = v.getHeight();
+                if (cw <= 0 || ch <= 0) return false;
+
+                int action = ev.getActionMasked();
+                if (action == MotionEvent.ACTION_DOWN) {
+                    startRawX = ev.getRawX();
+                    startRawY = ev.getRawY();
+                    origTx = v.getTranslationX();
+                    origTy = v.getTranslationY();
+                    v.bringToFront();
+                    return true;
+                } else if (action == MotionEvent.ACTION_MOVE) {
+                    float dx = ev.getRawX() - startRawX;
+                    float dy = ev.getRawY() - startRawY;
+
+                    // Keep view center/bounds reasonably clamped within canvas
+                    float maxDx = Math.max(0f, (cw - vw) * 0.5f + vw * 0.25f);
+                    float maxDy = Math.max(0f, (ch - vh) * 0.5f + vh * 0.25f);
+                    float ntx = origTx + dx;
+                    float nty = origTy + dy;
+                    if (ntx < -maxDx) ntx = -maxDx;
+                    if (ntx > maxDx) ntx = maxDx;
+                    if (nty < -maxDy) nty = -maxDy;
+                    if (nty > maxDy) nty = maxDy;
+
+                    v.setTranslationX(ntx);
+                    v.setTranslationY(nty);
+                    saveNormalizedPos(kind, ntx, nty, cw, ch);
+                    return true;
+                }
+                return true;
+            }
+        });
+    }
+
+    private void saveNormalizedPos(String kind, float tx, float ty, int cw, int ch) {
+        float nx = tx / (float) cw;
+        float ny = ty / (float) ch;
+        if ("pip".equals(kind)) {
+            pipNormX = nx;
+            pipNormY = ny;
+        } else if ("image".equals(kind)) {
+            imgNormX = nx;
+            imgNormY = ny;
+        } else if ("text".equals(kind)) {
+            txtNormX = nx;
+            txtNormY = ny;
+        }
+    }
+
+    private void applySavedLayerPositions(int cw, int ch) {
+        if (layerVideo != null && pipNormX != null && pipNormY != null) {
+            layerVideo.setTranslationX(pipNormX * cw);
+            layerVideo.setTranslationY(pipNormY * ch);
+        }
+        if (imageLayer != null && imgNormX != null && imgNormY != null) {
+            imageLayer.setTranslationX(imgNormX * cw);
+            imageLayer.setTranslationY(imgNormY * ch);
+        }
+        if (textOverlay != null && txtNormX != null && txtNormY != null) {
+            textOverlay.setTranslationX(txtNormX * cw);
+            textOverlay.setTranslationY(txtNormY * ch);
+        }
+    }
+
     // ================= expand / collapse =================
     private void toggleExpand(final boolean e) {
         handler.post(new Runnable() {
@@ -451,8 +536,6 @@ public class MainActivity extends Activity {
 
         private float downX, lastX, downY, lastY;
         private boolean moved;
-        // 0 none, 1 scroll time, 2 trim V1 left, 3 trim V1 right,
-        // 4 undecided, 5 scroll tracks, 6 move overlay, 7 trim overlay left, 8 trim overlay right
         private int mode;
         boolean expanded = false;
         float scrollY = 0;
@@ -482,7 +565,6 @@ public class MainActivity extends Activity {
                     });
         }
 
-        // ---- geometry ----
         private float panelTop() { return 0.42f * H; }
         private float toolbarB() { return 0.50f * H; }
         private float rulerTopPx() { return expanded ? toolbarB() : TOP * H; }
@@ -548,7 +630,6 @@ public class MainActivity extends Activity {
                 c.drawText(fmt(tlTime) + " / " + fmt(totalMs()),
                         0.10f * W, toolbarB() - 0.022f * H, p);
 
-                // Delete selected overlay button in expanded toolbar
                 if (selOverlay != null) {
                     p.setColor(0xFFD32F2F);
                     badgeRect.set(0.76f * W, panelTop() + 0.012f * H,
@@ -564,7 +645,6 @@ public class MainActivity extends Activity {
                 c.drawText("▼", 0.94f * W, toolbarB() - 0.020f * H, p);
             }
 
-            // ---- ruler ----
             float rl = expanded ? 0 : vx0;
             c.save();
             c.clipRect(rl, rulerTopPx(), W, rulerBotPx());
@@ -578,7 +658,6 @@ public class MainActivity extends Activity {
             long subStep = Math.max(250L, step / 4L);
             long t0 = Math.max(0L, (left / subStep) * subStep);
 
-            p.setColor(0x88FFFFFF);
             p.setStrokeWidth(0.0015f * W);
             for (long t = t0; t <= right; t += subStep) {
                 float x = tx(t);
@@ -597,11 +676,9 @@ public class MainActivity extends Activity {
             }
             c.restore();
 
-            // ---- tracks ----
             c.save();
             c.clipRect(vx0, tracksTopPx(), W, H);
 
-            // KineMaster-inspired dark track lanes
             int[] colS = {0xFF23272F, 0xFF20242B, 0xFF1D2027};
             String[] namS = {"V1", "A1", "T1"};
             int[] colE = {0xFF23272F, 0xFF20242B, 0xFF1E232A, 0xFF1B1F26, 0xFF1E2128, 0xFF1B1E24};
@@ -618,11 +695,9 @@ public class MainActivity extends Activity {
                 p.setColor(expanded ? colE[i] : colS[i]);
                 c.drawRect(vx0, top, W, bot, p);
 
-                // Subtle bottom separator
                 p.setColor(0xFF121418);
                 c.drawLine(vx0, bot - 1, W, bot - 1, p);
 
-                // Track badge pill on left
                 int bColor = expanded ? badgeCol[i] : badgeCol[i == 0 ? 0 : (i == 1 ? 2 : 4)];
                 p.setColor(bColor);
                 float bh = Math.min(0.032f * H, (bot - top) * 0.45f);
@@ -637,7 +712,6 @@ public class MainActivity extends Activity {
                 p.setTypeface(Typeface.DEFAULT);
             }
 
-            // clips on V1 (row 0)
             float rowT = rowTopPx(0), rowB = rowBotPx(0);
             int start = 0;
             for (int i = 0; i < clips.size(); i++) {
@@ -649,19 +723,16 @@ public class MainActivity extends Activity {
                 start += len;
             }
 
-            // Overlay (V2) / Audio / Text / Effect tracks from Project
             drawBars(c, Project.TrackType.OVERLAY, 0xFF00897B);
             drawBars(c, Project.TrackType.AUDIO, 0xFFC2185B);
             drawBars(c, Project.TrackType.TEXT, 0xFF558B2F);
             drawBars(c, Project.TrackType.EFFECT, 0xFF7B1FA2);
 
-            // V1 selection border + KineMaster yellow handles
             if (sel >= 0 && sel < clips.size()) {
                 float[] xs = clipX(sel);
                 drawSelectionHandles(c, xs[0], rowT, xs[1], rowB);
             }
 
-            // Overlay / Audio / Text / Effect selection border + yellow handles
             if (selOverlay != null) {
                 Project.TrackType st = findTrackOf(selOverlay);
                 int r = trackRow(st);
@@ -675,13 +746,11 @@ public class MainActivity extends Activity {
 
             c.restore();
 
-            // ---- KineMaster-style Red Playhead ----
             p.setStyle(Paint.Style.FILL);
             p.setColor(0xFFE53935);
             float pt = expanded ? toolbarB() : 0.637f * H;
             c.drawRect(phx - 0.0016f * W, pt, phx + 0.0016f * W, H, p);
 
-            // Top playhead cap/shield
             float capW = 0.011f * W;
             float capH = 0.016f * H;
             phHead.reset();
@@ -706,7 +775,6 @@ public class MainActivity extends Activity {
             c.drawRect(x0, t, x0 + hw, b, p);
             c.drawRect(x1 - hw, t, x1, b, p);
 
-            // Grip dots inside yellow handles
             p.setColor(0xFF212121);
             float midY = (t + b) / 2f;
             c.drawCircle(x0 + hw / 2f, midY - 0.006f * H, 0.0018f * W, p);
@@ -813,7 +881,6 @@ public class MainActivity extends Activity {
         }
 
         private void tapAt(float x, float y) {
-            // 1. Check overlay / audio / text / effect bars first
             Project.Clip hitOverlay = findOverlayAt(x, y);
             if (hitOverlay != null) {
                 sel = -1;
@@ -821,7 +888,6 @@ public class MainActivity extends Activity {
                 return;
             }
 
-            // 2. Check V1 clips
             int newSel = -1;
             float rt = rowTopPx(0);
             float rb = rowBotPx(0);
@@ -887,7 +953,6 @@ public class MainActivity extends Activity {
 
                 float hit = 0.03f * W;
 
-                // Check selected V1 handles
                 if (sel >= 0 && sel < clips.size()
                         && y >= rowTopPx(0) - 0.02f * H && y <= rowBotPx(0) + 0.02f * H
                         && y >= tracksTopPx()) {
@@ -896,7 +961,6 @@ public class MainActivity extends Activity {
                     else if (Math.abs(downX - xs[1]) < hit) mode = 3;
                 }
 
-                // Check selected Overlay/Audio/Text/Effect handles or body drag
                 if (selOverlay != null) {
                     Project.TrackType st = findTrackOf(selOverlay);
                     int r = trackRow(st);
@@ -1062,7 +1126,6 @@ public class MainActivity extends Activity {
         if (selOverlay == null) return;
         long total = totalMs();
         if (mode == 6) {
-            // Move clip along timeline
             long ns = selOverlay.startMs + dMs;
             if (ns < 0) ns = 0;
             if (ns + selOverlay.durationMs > total) {
@@ -1070,7 +1133,6 @@ public class MainActivity extends Activity {
             }
             selOverlay.startMs = ns;
         } else if (mode == 7) {
-            // Trim left edge
             long maxStart = selOverlay.endMs() - 300L;
             long ns = selOverlay.startMs + dMs;
             if (ns < 0) ns = 0;
@@ -1084,7 +1146,6 @@ public class MainActivity extends Activity {
             selOverlay.durationMs -= delta;
             if (selOverlay.sourceDurMs > 0) selOverlay.trimInMs += delta;
         } else if (mode == 8) {
-            // Trim right edge
             long nd = selOverlay.durationMs + dMs;
             if (nd < 300L) nd = 300L;
             if (selOverlay.startMs + nd > total) nd = total - selOverlay.startMs;
@@ -1190,10 +1251,10 @@ public class MainActivity extends Activity {
         if (t == null) return -1;
         boolean e = tv != null && tv.expanded;
         if (t == Project.TrackType.VIDEO) return 0;
-        if (t == Project.TrackType.OVERLAY) return e ? 1 : -1; // V2 in expanded view
+        if (t == Project.TrackType.OVERLAY) return e ? 1 : -1;
         if (t == Project.TrackType.AUDIO) return e ? 2 : 1;
         if (t == Project.TrackType.TEXT) return e ? 4 : 2;
-        return e ? 5 : -1; // effect row sirf expanded view me
+        return e ? 5 : -1;
     }
 
     private Project.TrackType findTrackOf(Project.Clip target) {
@@ -1298,7 +1359,6 @@ public class MainActivity extends Activity {
         syncVideoTrack();
         boolean mainPlaying = videoView != null && videoView.isPlaying();
 
-        // 1. Sync V2 Overlay track (PIP video + Image layer)
         Project.Track ot = project.getTrack(Project.TrackType.OVERLAY);
         Project.Clip activeVidClip = null;
         Project.Clip activeImgClip = null;
@@ -1311,7 +1371,6 @@ public class MainActivity extends Activity {
             }
         }
 
-        // Video PIP visibility & playback sync
         if (layerVideo != null) {
             if (activeVidClip != null && activeVidClip.uri != null) {
                 if (!activeVidClip.uri.equals(activeLayerUri)) {
@@ -1342,7 +1401,6 @@ public class MainActivity extends Activity {
             }
         }
 
-        // Image layer visibility sync
         if (imageLayer != null) {
             if (activeImgClip != null && activeImgClip.uri != null) {
                 if (!activeImgClip.uri.equals(activeImageUri)) {
@@ -1357,7 +1415,6 @@ public class MainActivity extends Activity {
             }
         }
 
-        // 2. Sync Text layer
         if (textOverlay == null) return;
         Project.Track tt = project.getTrack(Project.TrackType.TEXT);
         String s = null;
@@ -1399,7 +1456,7 @@ public class MainActivity extends Activity {
                         project.getTrack(Project.TrackType.TEXT).addClip(k);
                         sel = -1;
                         selOverlay = k;
-                        toast("Text add ho gaya");
+                        toast("Text add ho gaya (screen par drag karein)");
                         tv.invalidate();
                     }
                 })
@@ -1531,6 +1588,7 @@ public class MainActivity extends Activity {
                 pp.rightMargin = Math.round(w * 0.03f);
                 pp.bottomMargin = Math.round(h * 0.03f);
                 layerVideo.setLayoutParams(pp);
+                applySavedLayerPositions(w, h);
             }
         });
     }
@@ -1541,7 +1599,6 @@ public class MainActivity extends Activity {
         applyCanvas();
     }
 
-    // overlay layers (Layer button) need the main video from Media first
     private void pickLayer(String type, int code) {
         if (clips.isEmpty()) {
             toast("Pehle Media se main video add karo");
@@ -1582,6 +1639,12 @@ public class MainActivity extends Activity {
             layerReady = false;
             activeLayerUri = null;
             activeImageUri = null;
+            pipNormX = null; pipNormY = null;
+            imgNormX = null; imgNormY = null;
+            txtNormX = null; txtNormY = null;
+            if (layerVideo != null) { layerVideo.setTranslationX(0); layerVideo.setTranslationY(0); }
+            if (imageLayer != null) { imageLayer.setTranslationX(0); imageLayer.setTranslationY(0); }
+            if (textOverlay != null) { textOverlay.setTranslationX(0); textOverlay.setTranslationY(0); }
             project.getTrack(Project.TrackType.OVERLAY).clips.clear();
 
             clips.clear();
@@ -1613,7 +1676,7 @@ public class MainActivity extends Activity {
             selOverlay = k;
             updateOverlays();
             if (tv != null) tv.invalidate();
-            toast("Video layer add ho gayi (expand karke V2 dekho)");
+            toast("Video layer add ho gayi (screen par drag karein)");
 
         } else if (requestCode == PICK_AUDIO) {
             addMusic(data.getData());
@@ -1632,7 +1695,7 @@ public class MainActivity extends Activity {
             selOverlay = k;
             updateOverlays();
             if (tv != null) tv.invalidate();
-            toast("Image layer add ho gayi (expand karke V2 dekho)");
+            toast("Image layer add ho gayi (screen par drag karein)");
         }
     }
 
