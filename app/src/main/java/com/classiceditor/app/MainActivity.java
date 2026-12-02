@@ -50,6 +50,8 @@ public class MainActivity extends Activity {
     private FrameLayout box;
     private VideoView videoView;
     private ImageView imageLayer;
+    private ImageView playIcon;
+    private boolean lastPlaying = false;
     private Uri audioUri;
     private int W, H;
 
@@ -185,6 +187,18 @@ public class MainActivity extends Activity {
         btn(0.8125f, 0.358f, 0.9086f, 0.570f, new Runnable() {
             public void run() { showLayerMenu(); }
         });
+
+        // ---- Play / Pause icon (on the round button) ----
+        playIcon = new ImageView(this);
+        playIcon.setImageResource(R.drawable.play_icon);
+        playIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int sz = (int) (0.07f * W);
+        FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(sz, sz);
+        pl.leftMargin = (int) (0.9156f * W - sz / 2f);
+        pl.topMargin = (int) (0.522f * H - sz / 2f);
+        overlay.addView(playIcon, pl);
+        allBtns.add(playIcon);
+
         btn(0.8914f, 0.468f, 0.9398f, 0.5757f, new Runnable() {
             public void run() { togglePlay(); }
         });
@@ -644,7 +658,17 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void updatePlayIcon() {
+        if (playIcon == null || videoView == null) return;
+        boolean pl = videoView.isPlaying();
+        if (pl != lastPlaying) {
+            lastPlaying = pl;
+            playIcon.setImageResource(pl ? R.drawable.pause_icon : R.drawable.play_icon);
+        }
+    }
+
     private void updateTimeline() {
+        updatePlayIcon();
         if (videoView == null || clips.isEmpty()) return;
         if (videoView.isPlaying()) {
             int pos = videoView.getCurrentPosition();
