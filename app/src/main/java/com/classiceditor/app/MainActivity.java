@@ -172,9 +172,14 @@ msg("FX", 0.8109f, 0.1426f, 0.8789f, 0.2696f);
 msg("Mic", 0.8813f, 0.1426f, 0.9461f, 0.2696f);
 // ---- Right panel: lower block ----
 msg("Text", 0.7453f, 0.3548f, 0.8078f, 0.4678f);
-msg("Pencil", 0.7453f, 0.4730f, 0.8078f, 0.5896f);
+msg("Pencil", 0.7453f, 0.4730f, 0.8078f, 0.5896f); 
 btn(0.8125f, 0.358f, 0.9086f, 0.570f, new Runnable() {
-      public void run() { showLayerMenu(); }
+    public void run() {
+        new LayerPopup(MainActivity.this, new LayerPopup.Listener() {
+            @Override public void onVideoLayer() { pickFile("video/*", PICK_VIDEO); }
+            @Override public void onImageLayer() { pickFile("image/*", PICK_IMAGE); }
+        }).showAt(overlay, (int) (0.8606f * W), (int) (0.358f * H));
+    }
 });
 // ---- Play / Pause icon (on the round button) ----
 playIcon = new ImageView(this);
