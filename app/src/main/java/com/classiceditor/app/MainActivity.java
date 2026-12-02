@@ -28,8 +28,105 @@ import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.VideoView;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 public class MainActivity extends Activity {
+  // ---- Project model (Project -> Tracks -> Clips) ----
+  static class Project {
+
+      public enum TrackType { VIDEO, AUDIO, TEXT, EFFECT }
+
+      public static class Clip {
+          public String name;        // "Clip 1", "Music" ...
+          public String uri;         // media uri (text/effect me null)
+          public long startMs;       // timeline par kahan se shuru
+          public long durationMs;    // timeline par kitni der
+          public long trimInMs;      // source media me kahan se kaatna shuru
+          public String text;        // sirf TEXT layer ke liye
+          public String effectName;  // sirf EFFECT layer ke liye
+
+          public Clip(String name, String uri, long startMs, long durationMs) {
+              this.name = name;
+              this.uri = uri;
+              this.startMs = startMs;
+              this.durationMs = durationMs;
+          }
+
+          public long endMs() { return startMs + durationMs; }
+      }
+
+      public static class Track {
+          public String name;
+          public TrackType type;
+          public final List<Clip> clips = new ArrayList<Clip>();
+
+          public Track(String name, TrackType type) {
+              this.name = name;
+              this.type = type;
+          }
+
+          public Clip addClip(Clip c) {
+              clips.add(c);
+              Collections.sort(clips, new Comparator<Clip>() {
+                  @Override
+                  public int compare(Clip a, Clip b) {
+                      return a.startMs < b.startMs ? -1 : (a.startMs > b.startMs ? 1 : 0);
+                  }
+              });
+              return c;
+          }
+
+          /** Video track me naya clip pichle clip ke turant baad lagao. */
+          public Clip appendClip(String name, String uri, long durationMs) {
+              long start = clips.isEmpty() ? 0 : clips.get(clips.size() - 1).endMs();
+              return addClip(new Clip(name, uri, start, durationMs));
+          }
+
+          public long endMs() {
+              long end = 0;
+              for (Clip c : clips) end = Math.max(end, c.endMs());
+              return end;
+          }
+      }
+
+      public String name = "Project";
+      public final List<Track> tracks = new ArrayList<Track>();
+
+      public Track addTrack(String name, TrackType type) {
+          Track t = new Track(name, type);
+          tracks.add(t);
+          return t;
+      }
+
+      public Track getTrack(TrackType type) {
+          for (Track t : tracks) if (t.type == type) return t;
+          return null;
+      }
+
+      public long durationMs() {
+          long end = 0;
+          for (Track t : tracks) end = Math.max(end, t.endMs());
+          return end;
+      }
+
+      /** Exactly tree wala sample: Clip 1 (0-5s), Clip 2 (5-10s), Music, Text, Effect. */
+      public static Project createDefault(String clip1Uri, String clip2Uri, String musicUri) {
+          Project p = new Project();
+
+          Track video = p.addTrack("Video Track", TrackType.VIDEO);
+          video.addClip(new Clip("Clip 1", clip1Uri, 0, 5000));
+          video.addClip(new Clip("Clip 2", clip2Uri, 5000, 5000));
+
+          Track audio = p.addTrack("Audio Track", TrackType.AUDIO);
+          audio.addClip(new Clip("Music", musicUri, 0, 10000));
+
+          p.addTrack("Text Layer", TrackType.TEXT);
+          p.addTrack("Effect Layer", TrackType.EFFECT);
+          return p;
+      }
+  }
   private static final int PICK_VIDEO = 10;
   private static final int PICK_AUDIO = 11;
   private static final int PICK_IMAGE = 12;
