@@ -18,6 +18,7 @@ public class LayerPopup {
     }
 
     private static final String TAG = "layer_popup";
+    private static final String SCRIM_TAG = "layer_popup_scrim";
 
     private final Context context;
     private final FrameLayout overlay;
@@ -34,17 +35,28 @@ public class LayerPopup {
 
     // Layer button dobara dabane par popup band ho jata hai
     public void show() {
-        View old = overlay.findViewWithTag(TAG);
-        if (old != null) {
-            overlay.removeView(old);
+        if (overlay.findViewWithTag(TAG) != null) {
+            dismiss();
             return;
         }
+
+        // Transparent scrim: popup ke bahar kahin bhi tap karo to popup band ho jaye
+        View scrim = new View(context);
+        scrim.setTag(SCRIM_TAG);
+        scrim.setClickable(true);
+        scrim.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { dismiss(); }
+        });
+        overlay.addView(scrim, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
 
         final int pw = (int) (0.086f * W);
         final int ph = (int) (0.56f * H);
 
         final FrameLayout root = new FrameLayout(context);
         root.setTag(TAG);
+        root.setClickable(true); // frame par tap peeche ke buttons tak na jaye
 
         ImageView frame = new ImageView(context);
         frame.setImageResource(R.drawable.layer_popup_bg);
@@ -52,10 +64,10 @@ public class LayerPopup {
         root.addView(frame, new FrameLayout.LayoutParams(pw, ph));
 
         root.addView(slot("Video", 0.135f, 1f, pw, ph, new Runnable() {
-            public void run() { remove(root); listener.onVideoLayer(); }
+            public void run() { dismiss(); listener.onVideoLayer(); }
         }));
         root.addView(slot("Image", 0.395f, 1f, pw, ph, new Runnable() {
-            public void run() { remove(root); listener.onImageLayer(); }
+            public void run() { dismiss(); listener.onImageLayer(); }
         }));
         root.addView(slot("Soon", 0.656f, 0.4f, pw, ph, new Runnable() {
             public void run() {
@@ -70,8 +82,11 @@ public class LayerPopup {
         root.bringToFront();
     }
 
-    private void remove(View v) {
-        overlay.removeView(v);
+    private void dismiss() {
+        View a = overlay.findViewWithTag(TAG);
+        if (a != null) overlay.removeView(a);
+        View b = overlay.findViewWithTag(SCRIM_TAG);
+        if (b != null) overlay.removeView(b);
     }
 
     private TextView slot(String text, float centerY, float alpha, int pw, int ph, final Runnable click) {
