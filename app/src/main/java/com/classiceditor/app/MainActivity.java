@@ -148,6 +148,11 @@ msg("Home", 0.029f, 0.000f, 0.0695f, 0.153f);
         hl.leftMargin = (int) (0.04925f * W - hs / 2f);
         hl.topMargin = (int) (0.0765f * H - hs / 2f);
         overlay.addView(homeIcon, hl);
+        // ---- Left bar icons (Undo, Redo, Key frame, Screenshot) ----
+        addIcon(R.drawable.undo_icon, 0.04925f, 0.2445f);
+        addIcon(R.drawable.redo_icon, 0.04925f, 0.4155f);
+        addIcon(R.drawable.keyframe_icon, 0.04925f, 0.5915f);
+        addIcon(R.drawable.screenshot_icon, 0.04925f, 0.7625f);
 msg("Undo", 0.029f, 0.172f, 0.0695f, 0.317f);
 msg("Redo", 0.029f, 0.337f, 0.0695f, 0.494f);
 msg("Key frame", 0.029f, 0.517f, 0.0695f, 0.666f);
@@ -828,6 +833,17 @@ private TextView makeText(int bg, int fg, float top, float bottom) {
     t.setTextSize(TypedValue.COMPLEX_UNIT_PX, (bottom - top) * H * 0.55f);
     return t;
 }
+    private void addIcon(int res, float cx, float cy) {
+        ImageView iv = new ImageView(this);
+        iv.setImageResource(res);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int s = (int) (0.024f * W);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(s, s);
+        lp.leftMargin = (int) (cx * W - s / 2f);
+        lp.topMargin = (int) (cy * H - s / 2f);
+        overlay.addView(iv, lp);
+    }
+
 private void place(View v, float l, float t, float r, float b) {
     FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(
             (int) ((r - l) * W), (int) ((b - t) * H));
