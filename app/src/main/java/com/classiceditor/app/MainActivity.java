@@ -32,17 +32,23 @@ public class MainActivity extends Activity {
   private static final int PICK_VIDEO = 10;
   private static final int PICK_AUDIO = 11;
   private static final int PICK_IMAGE = 12;
+  private static final int PICK_LAYER_VIDEO = 13;
   // timeline layout (fractions of screen) - normal mode
   private static final float PH = 0.4555f;     // playhead x
   private static final float VX0 = 0.0742f;    // timeline left edge
   private static final float TOP = 0.652f;     // ruler top
   private static final float RULER_B = 0.700f; // ruler bottom
-  private static final float V1_T = 0.710f, V1_B = 0.810f;
-  private static final float A1_T = 0.820f, A1_B = 0.900f;
-  private static final float T1_T = 0.910f, T1_B = 0.990f;
+  private static final float V1_T = 0.710f, V1_B = 0.850f;
+  private static final float A1_T = 0.860f, A1_B = 0.925f;
+  private static final float T1_T = 0.935f, T1_B = 0.995f;
   private FrameLayout overlay;
   private FrameLayout box;
   private VideoView videoView;
+  private FrameLayout canvas;      // 16:9 / 9:16 frame, always centered in box
+  private VideoView layerVideo;    // overlay video layer (PIP)
+  private boolean layerReady = false;
+  private float aspect = 16f / 9f;
+  private TextView aspectBtn;
   private ImageView imageLayer;
   private ImageView playIcon;
   private boolean lastPlaying = false;
@@ -91,14 +97,28 @@ private void build() {
     // ---- Video area (screen) ----
     box = new FrameLayout(this);
     place(box, 0.150f, 0.0f, 0.648f, 0.578f);
+    box.setBackgroundColor(0xFF000000);
+    canvas = new FrameLayout(this);
+    canvas.setBackgroundColor(0xFF000000);
+    box.addView(canvas, new FrameLayout.LayoutParams(1, 1, Gravity.CENTER));
+    box.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+        @Override
+        public void onLayoutChange(View v, int l, int t, int r, int b,
+                                   int ol, int ot, int or, int ob) {
+            if ((r - l) != (or - ol) || (b - t) != (ob - ot)) applyCanvas();
+        }
+    });
     videoView = new VideoView(this);
-    box.addView(videoView, new FrameLayout.LayoutParams(
+    canvas.addView(videoView, new FrameLayout.LayoutParams(
               FrameLayout.LayoutParams.MATCH_PARENT,
-              FrameLayout.LayoutParams.MATCH_PARENT));
+              FrameLayout.LayoutParams.MATCH_PARENT,
+              Gravity.CENTER));
     videoView.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
           @Override
           public void onPrepared(MediaPlayer mp) {
           durationMs = mp.getDuration();
+          int vw = mp.getVideoWidth(), vh = mp.getVideoHeight();
+          if (vw > 0 && vh > 0) setAspect(vh > vw ? 9f / 16f : 16f / 9f);
           clips.clear();
           clips.add(new int[]{0, durationMs});
           cur = 0;
@@ -110,14 +130,38 @@ private void build() {
 imageLayer = new ImageView(this);
 imageLayer.setScaleType(ImageView.ScaleType.FIT_CENTER);
 imageLayer.setVisibility(View.GONE);
-box.addView(imageLayer, new FrameLayout.LayoutParams(
+canvas.addView(imageLayer, new FrameLayout.LayoutParams(
           FrameLayout.LayoutParams.MATCH_PARENT,
-          FrameLayout.LayoutParams.MATCH_PARENT));
+          FrameLayout.LayoutParams.MATCH_PARENT,
+          Gravity.CENTER));
+layerVideo = new VideoView(this);
+layerVideo.setZOrderMediaOverlay(true);
+layerVideo.setVisibility(View.GONE);
+canvas.addView(layerVideo, new FrameLayout.LayoutParams(10, 10,
+          Gravity.BOTTOM | Gravity.RIGHT));
+layerVideo.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
+    @Override
+    public void onPrepared(MediaPlayer mp) {
+        mp.setLooping(true);
+        mp.setVolume(0f, 0f);
+        layerReady = true;
+        layerVideo.seekTo(1);
+    }
+});
+applyCanvas();
 // ---- Timeline ----
 tv = new TimelineView(this);
 overlay.addView(tv, new FrameLayout.LayoutParams(
           FrameLayout.LayoutParams.MATCH_PARENT,
           FrameLayout.LayoutParams.MATCH_PARENT));
+// ---- Aspect toggle (16:9 <-> 9:16) ----
+aspectBtn = makeText(0xAA000000, 0xFFFFFFFF, 0.01f, 0.06f);
+place(aspectBtn, 0.155f, 0.01f, 0.215f, 0.06f);
+aspectBtn.setText("16:9");
+aspectBtn.setOnClickListener(new View.OnClickListener() {
+    @Override
+    public void onClick(View v) { setAspect(aspect > 1f ? 9f / 16f : 16f / 9f); }
+});
 // ---- Time boxes (on the red pill and the gray pill) ----
 timeText = makeText(0xFFB71C1C, 0xFFFFFFFF, 0.598f, 0.632f);
 place(timeText, 0.410f, 0.598f, 0.500f, 0.632f);
@@ -162,7 +206,7 @@ btn(0.7453f, 0.000f, 0.8078f, 0.137f, new Runnable() {
       public void run() { showTrimMenu(); }
 });
 btn(0.8109f, 0.000f, 0.8789f, 0.137f, new Runnable() {
-      public void run() { showAddMenu(); }
+      public void run() { pickFile("video/*", PICK_VIDEO); }
 });
 msg("Export", 0.8813f, 0.000f, 0.9461f, 0.137f);
 btn(0.7453f, 0.1426f, 0.8078f, 0.2696f, new Runnable() {
@@ -176,8 +220,8 @@ msg("Pencil", 0.7453f, 0.4730f, 0.8078f, 0.5896f);
 btn(0.8125f, 0.358f, 0.9086f, 0.570f, new Runnable() {
     public void run() {
         new LayerPopup(MainActivity.this, overlay, W, H, new LayerPopup.Listener() {
-            @Override public void onVideoLayer() { pickFile("video/*", PICK_VIDEO); }
-            @Override public void onImageLayer() { pickFile("image/*", PICK_IMAGE); }
+            @Override public void onVideoLayer() { pickLayer("video/*", PICK_LAYER_VIDEO); }
+            @Override public void onImageLayer() { pickLayer("image/*", PICK_IMAGE); }
         }).show();
     }
 });
@@ -273,22 +317,29 @@ private int rowCount() { return expanded ? 6 : 3; }
 private float rowHPx() {
     return expanded ? 0.12f * H * rowScale : (V1_B - V1_T) * H;
 }
+private float rowH(int i) {
+    return rowHPx() * ((expanded && i == 0) ? 1.5f : 1f);
+}
 private float rowTopPx(int i) {
     if (!expanded) {
         float[] t = {V1_T, A1_T, T1_T};
         return t[i] * H;
     }
-    return 0.56f * H + 0.01f * H + i * (rowHPx() + 0.01f * H) - scrollY;
+    float y = 0.56f * H + 0.01f * H - scrollY;
+    for (int k = 0; k < i; k++) y += rowH(k) + 0.01f * H;
+    return y;
 }
 private float rowBotPx(int i) {
     if (!expanded) {
         float[] b = {V1_B, A1_B, T1_B};
         return b[i] * H;
     }
-    return rowTopPx(i) + rowHPx();
+    return rowTopPx(i) + rowH(i);
 }
 private void clampScroll() {
-    float mx = rowCount() * (rowHPx() + 0.01f * H) + 0.01f * H - (H - 0.56f * H);
+    float tot = 0.01f * H;
+    for (int k = 0; k < rowCount(); k++) tot += rowH(k) + 0.01f * H;
+    float mx = tot - (H - 0.56f * H);
     if (mx < 0) mx = 0;
     if (scrollY > mx) scrollY = mx;
     if (scrollY < 0) scrollY = 0;
@@ -596,6 +647,7 @@ private void setTimeline(int t) {
         acc += len;
     }
     tlTime = t;
+    if (layerVideo != null && layerReady && !videoView.isPlaying()) layerVideo.seekTo(t);
 }
 private void trimBy(int mode, int dMs) {
     if (sel < 0 || sel >= clips.size()) return;
@@ -619,6 +671,10 @@ private void updatePlayIcon() {
     boolean pl = videoView.isPlaying();
     if (pl != lastPlaying) {
         lastPlaying = pl;
+        if (layerVideo != null && layerReady) {
+            if (pl) { layerVideo.seekTo(tlTime); layerVideo.start(); }
+            else layerVideo.pause();
+        }
           playIcon.setImageResource(pl ? R.drawable.pause_icon :
 R.drawable.play_icon);
       }
@@ -783,6 +839,39 @@ private void showLayerMenu() {
          })
          .show();
 }
+private void applyCanvas() {
+    box.post(new Runnable() {
+        @Override
+        public void run() {
+            int aw = box.getWidth(), ah = box.getHeight();
+            if (aw == 0 || ah == 0) return;
+            int w = aw;
+            int h = Math.round(w / aspect);
+            if (h > ah) { h = ah; w = Math.round(h * aspect); }
+            canvas.setLayoutParams(new FrameLayout.LayoutParams(w, h, Gravity.CENTER));
+            int pw = Math.round(w * 0.38f);
+            int ph = Math.round(pw / aspect);
+            FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(pw, ph,
+                    Gravity.BOTTOM | Gravity.RIGHT);
+            pp.rightMargin = Math.round(w * 0.03f);
+            pp.bottomMargin = Math.round(h * 0.03f);
+            layerVideo.setLayoutParams(pp);
+        }
+    });
+}
+private void setAspect(float ratio) {
+    aspect = ratio;
+    if (aspectBtn != null) aspectBtn.setText(ratio > 1f ? "16:9" : "9:16");
+    applyCanvas();
+}
+// overlay layers (Layer button) need the main video from Media first
+private void pickLayer(String type, int code) {
+    if (clips.isEmpty()) {
+        toast("Pehle Media se main video add karo");
+        return;
+    }
+    pickFile(type, code);
+}
 private void pickFile(String type, int code) {
     Intent i = new Intent(Intent.ACTION_GET_CONTENT);
     i.setType(type);
@@ -790,7 +879,7 @@ private void pickFile(String type, int code) {
 }
 private void togglePlay() {
     if (clips.isEmpty()) {
-        toast("Pehle + se video chuno");
+        toast("Pehle Media se video chuno");
         return;
     }
     if (videoView.isPlaying()) {
@@ -807,6 +896,9 @@ protected void onActivityResult(int requestCode, int resultCode, Intent data) {
     if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
     if (requestCode == PICK_VIDEO) {
         imageLayer.setVisibility(View.GONE);
+        layerVideo.stopPlayback();
+        layerVideo.setVisibility(View.GONE);
+        layerReady = false;
         clips.clear();
         frames.clear();
         frameTimes.clear();
@@ -818,10 +910,16 @@ protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         videoView.seekTo(1);
         loadThumbs(data.getData());
         toast("Video add ho gaya");
+    } else if (requestCode == PICK_LAYER_VIDEO) {
+        layerReady = false;
+        layerVideo.setVisibility(View.VISIBLE);
+        layerVideo.setVideoURI(data.getData());
+        toast("Video layer add ho gayi");
     } else if (requestCode == PICK_AUDIO) {
         audioUri = data.getData();
         toast("Music add ho gaya");
     } else if (requestCode == PICK_IMAGE) {
+        if (clips.isEmpty()) { toast("Pehle Media se main video add karo"); return; }
         imageLayer.setImageURI(data.getData());
         imageLayer.setVisibility(View.VISIBLE);
         toast("Image add ho gayi");
