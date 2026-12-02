@@ -21,6 +21,7 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -53,6 +54,12 @@ public class MainActivity extends Activity {
   private ImageView playIcon;
   private boolean lastPlaying = false;
   private Uri audioUri;
+  private Uri videoUri;
+  // Project -> Video Track / Audio Track / Text Layer / Effect Layer
+  private final Project project = new Project();
+  private MediaPlayer musicPlayer;
+  private boolean musicReady = false;
+  private TextView textOverlay;
   private int W, H;
   // clips: {srcStartMs, srcEndMs}
 private final ArrayList<int[]> clips = new ArrayList<int[]>();
@@ -77,6 +84,10 @@ private final Runnable ticker = new Runnable() {
 @Override
 protected void onCreate(Bundle savedInstanceState) {
      super.onCreate(savedInstanceState);
+     project.addTrack("Video Track", Project.TrackType.VIDEO);
+     project.addTrack("Audio Track", Project.TrackType.AUDIO);
+     project.addTrack("Text Layer", Project.TrackType.TEXT);
+     project.addTrack("Effect Layer", Project.TrackType.EFFECT);
      setContentView(R.layout.activity_editor);
      overlay = (FrameLayout) findViewById(R.id.overlay);
     overlay.post(new Runnable() {
@@ -90,6 +101,7 @@ protected void onCreate(Bundle savedInstanceState) {
 @Override
 protected void onDestroy() {
     super.onDestroy();
+    if (musicPlayer != null) { musicPlayer.release(); musicPlayer = null; }
     handler.removeCallbacks(ticker);
 }
 private void build() {
@@ -149,6 +161,18 @@ layerVideo.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
     }
 });
 applyCanvas();
+// ---- Text layer preview ----
+textOverlay = new TextView(this);
+textOverlay.setTextColor(0xFFFFFFFF);
+textOverlay.setShadowLayer(4f, 0f, 0f, 0xFF000000);
+textOverlay.setGravity(Gravity.CENTER);
+textOverlay.setTypeface(Typeface.DEFAULT_BOLD);
+textOverlay.setTextSize(TypedValue.COMPLEX_UNIT_PX, 0.05f * H);
+textOverlay.setVisibility(View.GONE);
+canvas.addView(textOverlay, new FrameLayout.LayoutParams(
+          FrameLayout.LayoutParams.MATCH_PARENT,
+          FrameLayout.LayoutParams.WRAP_CONTENT,
+          Gravity.CENTER));
 // ---- Timeline ----
 tv = new TimelineView(this);
 overlay.addView(tv, new FrameLayout.LayoutParams(
@@ -214,10 +238,14 @@ msg("Export", 0.8813f, 0.000f, 0.9461f, 0.137f);
 btn(0.7453f, 0.1426f, 0.8078f, 0.2696f, new Runnable() {
       public void run() { pickFile("audio/*", PICK_AUDIO); }
 });
-msg("FX", 0.8109f, 0.1426f, 0.8789f, 0.2696f);
+btn(0.8109f, 0.1426f, 0.8789f, 0.2696f, new Runnable() {
+      public void run() { showEffectDialog(); }
+});
 msg("Mic", 0.8813f, 0.1426f, 0.9461f, 0.2696f);
 // ---- Right panel: lower block ----
-msg("Text", 0.7453f, 0.3548f, 0.8078f, 0.4678f);
+btn(0.7453f, 0.3548f, 0.8078f, 0.4678f, new Runnable() {
+      public void run() { showTextDialog(); }
+});
 msg("Pencil", 0.7453f, 0.4730f, 0.8078f, 0.5896f); 
 btn(0.8125f, 0.358f, 0.9086f, 0.570f, new Runnable() {
     public void run() {
@@ -418,6 +446,10 @@ for (int i = 0; i < clips.size(); i++) {
     if (x1 > vx0 && x0 < W) drawClip(c, cl, x0, x1, rowT, rowB);
     start += len;
 }
+// Audio / Text / Effect tracks from Project
+drawBars(c, Project.TrackType.AUDIO, 0xFFC2185B);
+drawBars(c, Project.TrackType.TEXT, 0xFF558B2F);
+drawBars(c, Project.TrackType.EFFECT, 0xFF7B1FA2);
 // selection border + yellow handles
 if (sel >= 0 && sel < clips.size()) {
     float[] xs = clipX(sel);
@@ -476,6 +508,31 @@ private void drawClip(Canvas c, int[] cl, float x0, float x1, float t, float b) 
         }
     }
     c.restore();
+}
+private void drawBars(Canvas c, Project.TrackType type, int color) {
+    int row = trackRow(type);
+    if (row < 0) return;
+    Project.Track tr = project.getTrack(type);
+    if (tr == null) return;
+    float t = rowTopPx(row), b = rowBotPx(row);
+    float pad = 0.1f * (b - t);
+    for (Project.Clip k : tr.clips) {
+        float x0 = tx(k.startMs);
+        float x1 = tx(k.endMs());
+        if (x1 < 0 || x0 > W) continue;
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(color);
+        c.drawRect(x0, t + pad, x1, b - pad, p);
+        String label = k.name;
+        if (type == Project.TrackType.TEXT && k.text != null) label = k.text;
+        if (type == Project.TrackType.EFFECT && k.effectName != null) label = k.effectName;
+        c.save();
+        c.clipRect(x0, t, x1, b);
+        p.setColor(0xFFFFFFFF);
+        p.setTextSize(0.026f * H);
+        c.drawText(label, x0 + 0.006f * W, (t + b) / 2f + 0.009f * H, p);
+        c.restore();
+    }
 }
 private void tapAt(float x, float y) {
     int newSel = -1;
@@ -703,6 +760,8 @@ R.drawable.play_icon);
           if (pos > c[1]) pos = c[1];
           tlTime = timelineMs(pos);
       }
+      syncMusic(videoView.isPlaying());
+      updateOverlays();
       timeText.setText(fmt(tlTime));
       endText.setText(fmt(totalMs()));
       tv.invalidate();
@@ -744,6 +803,144 @@ r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
             });
         }
     }).start();
+}
+// ================= Project helpers =================
+private int trackRow(Project.TrackType t) {
+    boolean e = tv != null && tv.expanded;
+    if (t == Project.TrackType.VIDEO) return 0;
+    if (t == Project.TrackType.AUDIO) return e ? 2 : 1;
+    if (t == Project.TrackType.TEXT) return e ? 4 : 2;
+    return e ? 5 : -1; // effect row sirf expanded view me
+}
+private void syncVideoTrack() {
+    Project.Track vt = project.getTrack(Project.TrackType.VIDEO);
+    if (vt == null) return;
+    vt.clips.clear();
+    int s = 0;
+    for (int i = 0; i < clips.size(); i++) {
+        int[] c = clips.get(i);
+        int len = c[1] - c[0];
+        Project.Clip k = new Project.Clip("Clip " + (i + 1),
+                videoUri == null ? null : videoUri.toString(), s, len);
+        k.trimInMs = c[0];
+        vt.clips.add(k);
+        s += len;
+    }
+}
+private Project.Clip musicClip() {
+    Project.Track a = project.getTrack(Project.TrackType.AUDIO);
+    return (a == null || a.clips.isEmpty()) ? null : a.clips.get(0);
+}
+private void addMusic(Uri uri) {
+    long dur = 0;
+    try {
+        MediaMetadataRetriever r = new MediaMetadataRetriever();
+        r.setDataSource(this, uri);
+        dur = Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
+        r.release();
+    } catch (Exception e) {
+        dur = 0;
+    }
+    if (dur <= 0) { toast("Music read nahi hua"); return; }
+    audioUri = uri;
+    if (!clips.isEmpty()) dur = Math.min(dur, totalMs());
+    if (musicPlayer != null) { musicPlayer.release(); musicPlayer = null; }
+    musicReady = false;
+    Project.Track a = project.getTrack(Project.TrackType.AUDIO);
+    a.clips.clear();
+    a.addClip(new Project.Clip("Music", uri.toString(), 0, dur));
+    try {
+        musicPlayer = new MediaPlayer();
+        musicPlayer.setDataSource(this, uri);
+        musicPlayer.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
+            @Override
+            public void onPrepared(MediaPlayer mp) { musicReady = true; }
+        });
+        musicPlayer.prepareAsync();
+    } catch (Exception e) {
+        if (musicPlayer != null) { musicPlayer.release(); musicPlayer = null; }
+    }
+    toast("Music add ho gaya");
+    if (tv != null) tv.invalidate();
+}
+// music video ke saath chale: playhead clip ke andar ho to start, bahar ho ya pause ho to pause
+private void syncMusic(boolean playing) {
+    if (musicPlayer == null || !musicReady) return;
+    Project.Clip m = musicClip();
+    try {
+        long off = (m == null) ? -1 : tlTime - m.startMs;
+        boolean inside = m != null && off >= 0 && off < m.durationMs;
+        if (!playing || !inside) {
+            if (musicPlayer.isPlaying()) musicPlayer.pause();
+            return;
+        }
+        if (!musicPlayer.isPlaying()) {
+            musicPlayer.seekTo((int) (off + m.trimInMs));
+            musicPlayer.start();
+        }
+    } catch (IllegalStateException e) {
+        // player abhi ready nahi
+    }
+}
+private void updateOverlays() {
+    syncVideoTrack();
+    if (textOverlay == null) return;
+    Project.Track tt = project.getTrack(Project.TrackType.TEXT);
+    String s = null;
+    if (tt != null) {
+        for (Project.Clip k : tt.clips) {
+            if (tlTime >= k.startMs && tlTime < k.endMs()) s = k.text;
+        }
+    }
+    if (s == null) {
+        textOverlay.setVisibility(View.GONE);
+    } else {
+        textOverlay.setText(s);
+        textOverlay.setVisibility(View.VISIBLE);
+    }
+}
+private long layerLen() {
+    long left = totalMs() - tlTime;
+    return Math.max(500L, Math.min(3000L, left));
+}
+private void showTextDialog() {
+    if (clips.isEmpty()) { toast("Pehle Media se main video add karo"); return; }
+    final EditText et = new EditText(this);
+    et.setSingleLine(true);
+    new AlertDialog.Builder(this)
+        .setTitle("Text")
+        .setView(et)
+        .setPositiveButton("Add", new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface d, int which) {
+                String s = et.getText().toString().trim();
+                if (s.length() == 0) return;
+                Project.Clip k = new Project.Clip("Text", null, tlTime, layerLen());
+                k.text = s;
+                project.getTrack(Project.TrackType.TEXT).addClip(k);
+                toast("Text add ho gaya");
+                tv.invalidate();
+            }
+        })
+        .setNegativeButton("Cancel", null)
+        .show();
+}
+private void showEffectDialog() {
+    if (clips.isEmpty()) { toast("Pehle Media se main video add karo"); return; }
+    final String[] items = {"Blur", "Black & White", "Vignette", "Glitch"};
+    new AlertDialog.Builder(this)
+        .setTitle("Effect")
+        .setItems(items, new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface d, int which) {
+                Project.Clip k = new Project.Clip("Effect", null, tlTime, layerLen());
+                k.effectName = items[which];
+                project.getTrack(Project.TrackType.EFFECT).addClip(k);
+                toast("Effect add ho gaya (expand karke dekho)");
+                tv.invalidate();
+            }
+        })
+        .show();
 }
 // ================= Trim menu =================
 private void showTrimMenu() {
@@ -908,6 +1105,7 @@ protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         sel = -1;
         tlTime = 0;
         durationMs = 0;
+        videoUri = data.getData();
         videoView.setVideoURI(data.getData());
         videoView.seekTo(1);
         loadThumbs(data.getData());
@@ -918,8 +1116,8 @@ protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         layerVideo.setVideoURI(data.getData());
         toast("Video layer add ho gayi");
     } else if (requestCode == PICK_AUDIO) {
-        audioUri = data.getData();
-        toast("Music add ho gaya");
+        addMusic(data.getData());
+        
     } else if (requestCode == PICK_IMAGE) {
         if (clips.isEmpty()) { toast("Pehle Media se main video add karo"); return; }
         imageLayer.setImageURI(data.getData());
