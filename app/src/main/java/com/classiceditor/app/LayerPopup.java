@@ -2,10 +2,12 @@ package com.classiceditor.app;
 
 import android.content.Context;
 import android.graphics.Color;
-import android.graphics.drawable.ColorDrawable;
-import android.view.LayoutInflater;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
-import android.widget.PopupWindow;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.TextView;
 import android.widget.Toast;
 
 public class LayerPopup {
@@ -15,60 +17,79 @@ public class LayerPopup {
         void onImageLayer();
     }
 
-    private final Context context;
-    private final Listener listener;
-    private PopupWindow popup;
+    private static final String TAG = "layer_popup";
 
-    public LayerPopup(Context context, Listener listener) {
+    private final Context context;
+    private final FrameLayout overlay;
+    private final int W, H;
+    private final Listener listener;
+
+    public LayerPopup(Context context, FrameLayout overlay, int W, int H, Listener listener) {
         this.context = context;
+        this.overlay = overlay;
+        this.W = W;
+        this.H = H;
         this.listener = listener;
     }
 
-    // Use when the button is drawn in code and has no View of its own.
-    // parent = any view on screen (overlay), centerX/topY = button position in pixels
-    public void showAt(View parent, int centerX, int topY) {
-        if (popup != null && popup.isShowing()) {
-            popup.dismiss();
+    // Layer button dobara dabane par popup band ho jata hai
+    public void show() {
+        View old = overlay.findViewWithTag(TAG);
+        if (old != null) {
+            overlay.removeView(old);
             return;
         }
 
-        View content = LayoutInflater.from(context).inflate(R.layout.popup_layer, null);
+        final int pw = (int) (0.086f * W);
+        final int ph = (int) (0.56f * H);
 
-        content.findViewById(R.id.btnVideoLayer).setOnClickListener(v -> {
-            listener.onVideoLayer();
-            popup.dismiss();
-        });
+        final FrameLayout root = new FrameLayout(context);
+        root.setTag(TAG);
 
-        content.findViewById(R.id.btnImageLayer).setOnClickListener(v -> {
-            listener.onImageLayer();
-            popup.dismiss();
-        });
+        ImageView frame = new ImageView(context);
+        frame.setImageResource(R.drawable.layer_popup_bg);
+        frame.setScaleType(ImageView.ScaleType.FIT_XY);
+        root.addView(frame, new FrameLayout.LayoutParams(pw, ph));
 
-        content.findViewById(R.id.btnComingSoon).setOnClickListener(v ->
-                Toast.makeText(context, "Coming soon", Toast.LENGTH_SHORT).show());
+        root.addView(slot("Video", 0.135f, 1f, pw, ph, new Runnable() {
+            public void run() { remove(root); listener.onVideoLayer(); }
+        }));
+        root.addView(slot("Image", 0.395f, 1f, pw, ph, new Runnable() {
+            public void run() { remove(root); listener.onImageLayer(); }
+        }));
+        root.addView(slot("Soon", 0.656f, 0.4f, pw, ph, new Runnable() {
+            public void run() {
+                Toast.makeText(context, "Coming soon", Toast.LENGTH_SHORT).show();
+            }
+        }));
 
-        popup = new PopupWindow(content,
-                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-                true);
-        popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        popup.setOutsideTouchable(true);
-
-        content.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
-        int popupWidth = content.getMeasuredWidth();
-        int popupHeight = content.getMeasuredHeight();
-
-        int[] loc = new int[2];
-        parent.getLocationOnScreen(loc);
-        int x = loc[0] + centerX - popupWidth / 2;
-        int y = loc[1] + topY - popupHeight;
-
-        popup.showAtLocation(parent, android.view.Gravity.NO_GRAVITY, x, y);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(pw, ph);
+        lp.leftMargin = (int) (0.719f * W);
+        lp.topMargin = 0;
+        overlay.addView(root, lp);
+        root.bringToFront();
     }
 
-    public void show(View anchor) {
-        int[] loc = new int[2];
-        anchor.getLocationOnScreen(loc);
-        showAt(anchor, anchor.getWidth() / 2, 0);
+    private void remove(View v) {
+        overlay.removeView(v);
+    }
+
+    private TextView slot(String text, float centerY, float alpha, int pw, int ph, final Runnable click) {
+        TextView t = new TextView(context);
+        t.setText(text);
+        t.setTextColor(Color.WHITE);
+        t.setAlpha(alpha);
+        t.setGravity(Gravity.CENTER);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, 0.2f * pw);
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { click.run(); }
+        });
+        int sh = (int) (0.2f * ph);
+        int sw = (int) (0.7f * pw);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(sw, sh);
+        lp.leftMargin = (int) (0.574f * pw - sw / 2f);
+        lp.topMargin = (int) (centerY * ph - sh / 2f);
+        t.setLayoutParams(lp);
+        return t;
     }
 }
