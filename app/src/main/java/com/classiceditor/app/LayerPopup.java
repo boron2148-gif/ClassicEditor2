@@ -24,7 +24,9 @@ public class LayerPopup {
         this.listener = listener;
     }
 
-    public void show(View anchor) {
+    // Use when the button is drawn in code and has no View of its own.
+    // parent = any view on screen (overlay), centerX/topY = button position in pixels
+    public void showAt(View parent, int centerX, int topY) {
         if (popup != null && popup.isShowing()) {
             popup.dismiss();
             return;
@@ -57,10 +59,16 @@ public class LayerPopup {
         int popupHeight = content.getMeasuredHeight();
 
         int[] loc = new int[2];
-        anchor.getLocationOnScreen(loc);
-        int x = loc[0] + anchor.getWidth() / 2 - popupWidth / 2;
-        int y = loc[1] - popupHeight;
+        parent.getLocationOnScreen(loc);
+        int x = loc[0] + centerX - popupWidth / 2;
+        int y = loc[1] + topY - popupHeight;
 
-        popup.showAtLocation(anchor, android.view.Gravity.NO_GRAVITY, x, y);
+        popup.showAtLocation(parent, android.view.Gravity.NO_GRAVITY, x, y);
+    }
+
+    public void show(View anchor) {
+        int[] loc = new int[2];
+        anchor.getLocationOnScreen(loc);
+        showAt(anchor, anchor.getWidth() / 2, 0);
     }
 }
