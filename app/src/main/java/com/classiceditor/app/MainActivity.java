@@ -37,14 +37,14 @@ public class MainActivity extends Activity {
     private static final int PICK_AUDIO = 11;
     private static final int PICK_IMAGE = 12;
 
-    // timeline layout (fractions of screen) - small mode
-    private static final float PH = 0.413f;      // playhead x
-    private static final float VX0 = 0.0762f;    // timeline left edge
-    private static final float TOP = 0.790f;     // ruler top
-    private static final float RULER_B = 0.846f; // ruler bottom
-    private static final float V1_T = 0.858f, V1_B = 0.904f;
-    private static final float A1_T = 0.908f;
-    private static final float T1_T = 0.958f;
+    // timeline layout (fractions of screen) - normal mode
+    private static final float PH = 0.4555f;     // playhead x
+    private static final float VX0 = 0.0742f;    // timeline left edge
+    private static final float TOP = 0.652f;     // ruler top
+    private static final float RULER_B = 0.700f; // ruler bottom
+    private static final float V1_T = 0.710f, V1_B = 0.810f;
+    private static final float A1_T = 0.820f, A1_B = 0.900f;
+    private static final float T1_T = 0.910f, T1_B = 0.990f;
 
     private FrameLayout overlay;
     private FrameLayout box;
@@ -63,6 +63,7 @@ public class MainActivity extends Activity {
 
     private final ArrayList<Bitmap> frames = new ArrayList<Bitmap>();
     private final ArrayList<Integer> frameTimes = new ArrayList<Integer>();
+    private final ArrayList<View> allBtns = new ArrayList<View>();
 
     private TimelineView tv;
     private TextView timeText, endText, expandBtn;
@@ -100,9 +101,9 @@ public class MainActivity extends Activity {
     private void build() {
         ppm = 0.09f * W / 1000f;
 
-        // ---- Video area ----
+        // ---- Video area (screen) ----
         box = new FrameLayout(this);
-        place(box, 0.0756f, 0.0184f, 0.7021f, 0.7390f);
+        place(box, 0.150f, 0.0f, 0.648f, 0.578f);
 
         videoView = new VideoView(this);
         box.addView(videoView, new FrameLayout.LayoutParams(
@@ -134,16 +135,16 @@ public class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
 
-        // ---- Time boxes ----
-        timeText = makeText(0xFFCE1E2B, 0xFFFFFFFF, 0.784f, 0.844f);
-        place(timeText, 0.346f, 0.784f, 0.480f, 0.844f);
+        // ---- Time boxes (on the red pill and the gray pill) ----
+        timeText = makeText(0xFFB71C1C, 0xFFFFFFFF, 0.598f, 0.632f);
+        place(timeText, 0.410f, 0.598f, 0.500f, 0.632f);
         timeText.setText(fmt(0));
 
-        endText = makeText(0xFFFF551B, 0xFF222222, 0.790f, 0.842f);
-        place(endText, 0.885f, 0.790f, 0.985f, 0.842f);
+        endText = makeText(0xFF696C66, 0xFFFFFFFF, 0.610f, 0.645f);
+        place(endText, 0.890f, 0.610f, 0.978f, 0.645f);
         endText.setText(fmt(0));
 
-        // ---- Expand button (black strip, left) ----
+        // ---- Expand button (6th box in left bar) ----
         expandBtn = new TextView(this);
         expandBtn.setText("▲");
         expandBtn.setTextColor(0xFFFFFFFF);
@@ -153,40 +154,38 @@ public class MainActivity extends Activity {
             @Override
             public void onClick(View v) { toggleExpand(true); }
         });
-        place(expandBtn, 0.012f, 0.83f, 0.066f, 0.985f);
+        place(expandBtn, 0.029f, 0.8626f, 0.0695f, 0.998f);
+        allBtns.add(expandBtn);
 
         // ---- Left bar ----
-        msg("Home", 0.012f, 0.006f, 0.066f, 0.123f);
-        msg("Undo", 0.012f, 0.137f, 0.066f, 0.245f);
-        msg("Redo", 0.012f, 0.278f, 0.066f, 0.403f);
-        msg("Key frame", 0.012f, 0.429f, 0.066f, 0.616f);
-        msg("Screenshot", 0.012f, 0.656f, 0.066f, 0.810f);
+        msg("Home", 0.029f, 0.000f, 0.0695f, 0.153f);
+        msg("Undo", 0.029f, 0.172f, 0.0695f, 0.317f);
+        msg("Redo", 0.029f, 0.337f, 0.0695f, 0.494f);
+        msg("Key frame", 0.029f, 0.517f, 0.0695f, 0.666f);
+        msg("Screenshot", 0.029f, 0.689f, 0.0695f, 0.836f);
 
-        // ---- Right panel ----
-        btn(0.724f, 0.012f, 0.793f, 0.135f, new Runnable() {
-            public void run() { showAddMenu(); }
-        });
-        btn(0.800f, 0.012f, 0.853f, 0.135f, new Runnable() {
+        // ---- Right panel: top grid ----
+        btn(0.7453f, 0.000f, 0.8078f, 0.137f, new Runnable() {
             public void run() { showTrimMenu(); }
         });
-        btn(0.859f, 0.012f, 0.918f, 0.135f, new Runnable() {
+        btn(0.8109f, 0.000f, 0.8789f, 0.137f, new Runnable() {
+            public void run() { showAddMenu(); }
+        });
+        msg("Export", 0.8813f, 0.000f, 0.9461f, 0.137f);
+
+        btn(0.7453f, 0.1426f, 0.8078f, 0.2696f, new Runnable() {
             public void run() { pickFile("audio/*", PICK_AUDIO); }
         });
-        msg("Export", 0.925f, 0.012f, 0.984f, 0.135f);
+        msg("FX", 0.8109f, 0.1426f, 0.8789f, 0.2696f);
+        msg("Mic", 0.8813f, 0.1426f, 0.9461f, 0.2696f);
 
-        msg("Up 1", 0.726f, 0.154f, 0.849f, 0.251f);
-        msg("Up 2", 0.852f, 0.154f, 0.979f, 0.251f);
-
-        msg("Pencil", 0.724f, 0.295f, 0.850f, 0.407f);
-        msg("FX", 0.855f, 0.295f, 0.980f, 0.407f);
-
-        btn(0.727f, 0.447f, 0.852f, 0.576f, new Runnable() {
+        // ---- Right panel: lower block ----
+        msg("Text", 0.7453f, 0.3548f, 0.8078f, 0.4678f);
+        msg("Pencil", 0.7453f, 0.4730f, 0.8078f, 0.5896f);
+        btn(0.8125f, 0.358f, 0.9086f, 0.570f, new Runnable() {
             public void run() { showLayerMenu(); }
         });
-        msg("Mic", 0.858f, 0.447f, 0.980f, 0.576f);
-
-        msg("Text", 0.726f, 0.613f, 0.851f, 0.759f);
-        btn(0.856f, 0.613f, 0.981f, 0.759f, new Runnable() {
+        btn(0.8914f, 0.468f, 0.9398f, 0.5757f, new Runnable() {
             public void run() { togglePlay(); }
         });
 
@@ -203,22 +202,23 @@ public class MainActivity extends Activity {
                 tv.scrollY = 0;
 
                 FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) box.getLayoutParams();
-                if (e) {
-                    lp.height = (int) ((0.42f - 0.0184f) * H);
-                } else {
-                    lp.height = (int) ((0.739f - 0.0184f) * H);
-                }
+                lp.height = (int) ((e ? 0.42f : 0.578f) * H);
                 box.setLayoutParams(lp);
+
+                for (View v : allBtns) {
+                    FrameLayout.LayoutParams q = (FrameLayout.LayoutParams) v.getLayoutParams();
+                    if (q.topMargin + q.height > 0.42f * H) {
+                        v.setVisibility(e ? View.GONE : View.VISIBLE);
+                    }
+                }
 
                 if (e) {
                     tv.bringToFront();
-                    expandBtn.setVisibility(View.GONE);
                 } else {
                     overlay.removeView(tv);
                     overlay.addView(tv, 1, new FrameLayout.LayoutParams(
                             FrameLayout.LayoutParams.MATCH_PARENT,
                             FrameLayout.LayoutParams.MATCH_PARENT));
-                    expandBtn.setVisibility(View.VISIBLE);
                 }
                 tv.invalidate();
             }
@@ -269,7 +269,7 @@ public class MainActivity extends Activity {
         private float toolbarB() { return 0.50f * H; }
         private float rulerTopPx() { return expanded ? toolbarB() : TOP * H; }
         private float rulerBotPx() { return expanded ? 0.56f * H : RULER_B * H; }
-        private float tracksTopPx() { return expanded ? 0.56f * H : 0.854f * H; }
+        private float tracksTopPx() { return expanded ? 0.56f * H : 0.705f * H; }
         private int rowCount() { return expanded ? 6 : 3; }
         private float rowHPx() {
             return expanded ? 0.12f * H * rowScale : (V1_B - V1_T) * H;
@@ -283,7 +283,13 @@ public class MainActivity extends Activity {
             return 0.56f * H + 0.01f * H + i * (rowHPx() + 0.01f * H) - scrollY;
         }
 
-        private float rowBotPx(int i) { return rowTopPx(i) + rowHPx(); }
+        private float rowBotPx(int i) {
+            if (!expanded) {
+                float[] b = {V1_B, A1_B, T1_B};
+                return b[i] * H;
+            }
+            return rowTopPx(i) + rowHPx();
+        }
 
         private void clampScroll() {
             float mx = rowCount() * (rowHPx() + 0.01f * H) + 0.01f * H - (H - 0.56f * H);
@@ -316,13 +322,12 @@ public class MainActivity extends Activity {
             }
 
             // ---- ruler ----
-            float rl = expanded ? 0 : 0.0686f * W;
-            float rr = expanded ? W : 0.989f * W;
+            float rl = expanded ? 0 : vx0;
             c.save();
-            c.clipRect(rl, rulerTopPx(), rr, rulerBotPx());
+            c.clipRect(rl, rulerTopPx(), W, rulerBotPx());
             p.setStyle(Paint.Style.FILL);
-            p.setColor(0xFF4C5EA8);
-            c.drawRect(rl, rulerTopPx(), rr, rulerBotPx(), p);
+            p.setColor(expanded ? 0xFF4C5EA8 : 0xFF1E1E1E);
+            c.drawRect(rl, rulerTopPx(), W, rulerBotPx(), p);
             long left = (long) (tlTime - phx / ppm);
             long right = (long) (tlTime + (W - phx) / ppm);
             long step = pickStep();
@@ -387,7 +392,7 @@ public class MainActivity extends Activity {
             // ---- playhead ----
             p.setStyle(Paint.Style.FILL);
             p.setColor(0xFFD0182C);
-            float pt = expanded ? toolbarB() : RULER_B * H;
+            float pt = expanded ? toolbarB() : 0.637f * H;
             c.drawRect(phx - 0.0015f * W, pt, phx + 0.0015f * W, H, p);
         }
 
@@ -478,7 +483,7 @@ public class MainActivity extends Activity {
                     moved = false;
                     mode = 4;
                 } else {
-                    if (y < TOP * H || x < 0.0686f * W || clips.isEmpty()) return false;
+                    if (y < TOP * H || x < VX0 * W || clips.isEmpty()) return false;
                     downX = x;
                     lastX = x;
                     downY = y;
@@ -874,7 +879,7 @@ public class MainActivity extends Activity {
         overlay.addView(v, p);
     }
 
-    private void btn(float l, float t, float r, float b, final Runnable action) {
+    private View btn(float l, float t, float r, float b, final Runnable action) {
         View v = new View(this);
         v.setClickable(true);
         v.setOnClickListener(new View.OnClickListener() {
@@ -882,6 +887,8 @@ public class MainActivity extends Activity {
             public void onClick(View view) { action.run(); }
         });
         place(v, l, t, r, b);
+        allBtns.add(v);
+        return v;
     }
 
     private void msg(final String text, float l, float t, float r, float b) {
