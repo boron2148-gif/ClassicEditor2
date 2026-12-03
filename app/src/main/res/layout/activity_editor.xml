@@ -1,17 +1,252 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FFFFFF">
+    android:orientation="vertical"
+    android:background="#000000">
 
-    <ImageView
+    <!-- ===== TOP AREA ===== -->
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:scaleType="fitXY"
-        android:src="@drawable/editor_ui" />
+        android:layout_height="0dp"
+        android:layout_weight="58"
+        android:orientation="horizontal">
 
-    <FrameLayout
-        android:id="@+id/overlay"
+        <!-- LEFT BAR -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="6"
+            android:orientation="vertical">
+
+            <Button android:id="@+id/btnHome" style="@style/Btn" android:text="Home" android:background="#222222" />
+            <Button android:id="@+id/btnUndo" style="@style/Btn" android:text="Undo" android:background="#222222" />
+            <Button android:id="@+id/btnRedo" style="@style/Btn" android:text="Redo" android:background="#222222" />
+            <Button android:id="@+id/btnKeyframe" style="@style/Btn" android:text="Key" android:background="#222222" />
+            <Button android:id="@+id/btnScreenshot" style="@style/Btn" android:text="Shot" android:background="#222222" />
+            <Button android:id="@+id/btnExpand" style="@style/Btn" android:text="Up" android:background="#222222" />
+        </LinearLayout>
+
+        <!-- PREVIEW SCREEN -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="50"
+            android:background="#000000">
+
+            <VideoView
+                android:id="@+id/videoView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_gravity="center" />
+
+            <ImageView
+                android:id="@+id/imageLayer"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="fitCenter"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="3" />
+
+        <!-- RIGHT PANEL -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="24"
+            android:orientation="vertical">
+
+            <!-- grid 3 x 2 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="27"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:orientation="horizontal">
+                    <Button android:id="@+id/btnTrim" style="@style/Btn" android:text="✂" />
+                    <Button android:id="@+id/btnMedia" style="@style/Btn" android:text="+" />
+                    <Button android:id="@+id/btnExport" style="@style/Btn" android:text="»" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:orientation="horizontal">
+                    <Button android:id="@+id/btnMusic" style="@style/Btn" android:text="♪" />
+                    <Button android:id="@+id/btnFx" style="@style/Btn" android:text="FX" />
+                    <Button android:id="@+id/btnMic" style="@style/Btn" android:text="Mic" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="8" />
+
+            <!-- lower block -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="50"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <Button android:id="@+id/btnText" style="@style/Btn" android:text="T" />
+                    <Button android:id="@+id/btnPencil" style="@style/Btn" android:text="✎" />
+                </LinearLayout>
+
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="2"
+                    android:layout_margin="1dp"
+                    android:background="#696C66">
+
+                    <Button
+                        android:id="@+id/btnLayer"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@android:color/transparent"
+                        android:text="Layer"
+                        android:textColor="#FFFFFF"
+                        android:textSize="12sp"
+                        android:gravity="top|start"
+                        android:minWidth="0dp"
+                        android:minHeight="0dp" />
+
+                    <ImageButton
+                        android:id="@+id/btnPlay"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:layout_gravity="bottom|end"
+                        android:layout_margin="6dp"
+                        android:background="#000000"
+                        android:padding="8dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/play_icon" />
+                </FrameLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- ===== GRAY BAR WITH TIME PILLS ===== -->
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent" />
-</FrameLayout>
+        android:layout_height="0dp"
+        android:layout_weight="7"
+        android:orientation="horizontal"
+        android:background="#C3C3C3"
+        android:gravity="center_vertical">
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="44" />
+
+        <TextView
+            android:id="@+id/timeText"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="12"
+            android:background="#B71C1C"
+            android:gravity="center"
+            android:text="00.00.00"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="31" />
+
+        <TextView
+            android:id="@+id/endText"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="11"
+            android:background="#696C66"
+            android:gravity="center"
+            android:text="00.00.00"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="2" />
+    </LinearLayout>
+
+    <!-- ===== TIMELINE AREA (placeholder for now) ===== -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="35"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="#1E1E1E"
+            android:gravity="center_vertical"
+            android:paddingStart="12dp"
+            android:text="0:00"
+            android:textColor="#FFFFFF"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/trackV1"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="2"
+            android:layout_margin="1dp"
+            android:background="#17DCD3"
+            android:gravity="center_vertical"
+            android:paddingStart="12dp"
+            android:text="V1"
+            android:textColor="#0B4F4C"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/trackA1"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="2"
+            android:layout_margin="1dp"
+            android:background="#F53658"
+            android:gravity="center_vertical"
+            android:paddingStart="12dp"
+            android:text="A1"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/trackT1"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="2"
+            android:layout_margin="1dp"
+            android:background="#ACC546"
+            android:gravity="center_vertical"
+            android:paddingStart="12dp"
+            android:text="T1   New text"
+            android:textColor="#3A4A12"
+            android:textSize="12sp" />
+    </LinearLayout>
+</LinearLayout>
