@@ -19,12 +19,12 @@
             android:layout_weight="6"
             android:orientation="vertical">
 
-            <Button android:id="@+id/btnHome" style="@style/Btn" android:text="Home" android:background="#222222" />
-            <Button android:id="@+id/btnUndo" style="@style/Btn" android:text="Undo" android:background="#222222" />
-            <Button android:id="@+id/btnRedo" style="@style/Btn" android:text="Redo" android:background="#222222" />
-            <Button android:id="@+id/btnKeyframe" style="@style/Btn" android:text="Key" android:background="#222222" />
-            <Button android:id="@+id/btnScreenshot" style="@style/Btn" android:text="Shot" android:background="#222222" />
-            <Button android:id="@+id/btnExpand" style="@style/Btn" android:text="Up" android:background="#222222" />
+            <Button android:id="@+id/btnHome" style="@style/BtnLook" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text="Home" />
+            <Button android:id="@+id/btnUndo" style="@style/BtnLook" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text="Undo" />
+            <Button android:id="@+id/btnRedo" style="@style/BtnLook" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text="Redo" />
+            <Button android:id="@+id/btnKeyframe" style="@style/BtnLook" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text="Key" />
+            <Button android:id="@+id/btnScreenshot" style="@style/BtnLook" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text="Shot" />
+            <Button android:id="@+id/btnExpand" style="@style/BtnLook" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text="Up" />
         </LinearLayout>
 
         <!-- PREVIEW SCREEN -->
@@ -72,9 +72,9 @@
                     android:layout_height="0dp"
                     android:layout_weight="1"
                     android:orientation="horizontal">
-                    <Button android:id="@+id/btnTrim" style="@style/Btn" android:text="✂" />
-                    <Button android:id="@+id/btnMedia" style="@style/Btn" android:text="+" />
-                    <Button android:id="@+id/btnExport" style="@style/Btn" android:text="»" />
+                    <Button android:id="@+id/btnTrim" style="@style/BtnLook" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="✂" />
+                    <Button android:id="@+id/btnMedia" style="@style/BtnLook" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="+" />
+                    <Button android:id="@+id/btnExport" style="@style/BtnLook" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="»" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -82,9 +82,9 @@
                     android:layout_height="0dp"
                     android:layout_weight="1"
                     android:orientation="horizontal">
-                    <Button android:id="@+id/btnMusic" style="@style/Btn" android:text="♪" />
-                    <Button android:id="@+id/btnFx" style="@style/Btn" android:text="FX" />
-                    <Button android:id="@+id/btnMic" style="@style/Btn" android:text="Mic" />
+                    <Button android:id="@+id/btnMusic" style="@style/BtnLook" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="♪" />
+                    <Button android:id="@+id/btnFx" style="@style/BtnLook" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="FX" />
+                    <Button android:id="@+id/btnMic" style="@style/BtnLook" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="Mic" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -105,8 +105,8 @@
                     android:layout_height="match_parent"
                     android:layout_weight="1"
                     android:orientation="vertical">
-                    <Button android:id="@+id/btnText" style="@style/Btn" android:text="T" />
-                    <Button android:id="@+id/btnPencil" style="@style/Btn" android:text="✎" />
+                    <Button android:id="@+id/btnText" style="@style/BtnLook" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text="T" />
+                    <Button android:id="@+id/btnPencil" style="@style/BtnLook" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:text="✎" />
                 </LinearLayout>
 
                 <FrameLayout
@@ -124,6 +124,7 @@
                         android:text="Layer"
                         android:textColor="#FFFFFF"
                         android:textSize="12sp"
+                        android:textAllCaps="false"
                         android:gravity="top|start"
                         android:minWidth="0dp"
                         android:minHeight="0dp" />
