@@ -117,13 +117,6 @@ public class MainActivity extends Activity {
             for (Track t : tracks) if (t.type == type) return t;
             return null;
         }
-        
-        // Naya track add karne ke liye multiple overlays handle karne ko
-        public Track addOverlayTrack() {
-            Track t = new Track("Overlay " + (tracks.size() + 1), TrackType.OVERLAY);
-            tracks.add(t);
-            return t;
-        }
 
         public long durationMs() {
             long end = 0;
@@ -159,7 +152,6 @@ public class MainActivity extends Activity {
     private PreviewTouchOverlay previewOverlay;
     private TextView textOverlay;
 
-    private String activeLayerUri = null;
     private String activeImageUri = null;
 
     // Main video transform state
@@ -1675,8 +1667,18 @@ public class MainActivity extends Activity {
                     vv = new VideoView(this);
                     vv.setTag(k.uri);
                     vv.setZOrderMediaOverlay(true);
-                    int pw = Math.round(canvas.getWidth() * 0.42f);
-                    int ph = Math.round(pw / aspect);
+                    
+                    // Size calculation safely
+                    int pw = 200; 
+                    int ph = 200;
+                    if (canvas.getWidth() > 0) {
+                        pw = Math.round(canvas.getWidth() * 0.5f);
+                        ph = Math.round(pw / aspect);
+                    } else {
+                        pw = Math.round(box.getWidth() * 0.5f);
+                        ph = Math.round(pw / aspect);
+                    }
+                    
                     FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(pw, ph, Gravity.CENTER);
                     canvas.addView(vv, pp);
                     
@@ -1968,7 +1970,6 @@ public class MainActivity extends Activity {
             }
             layerVideos.clear();
             layerReadyMap.clear();
-            activeLayerUri = null;
             activeImageUri = null;
             for (Project.Track track : project.tracks) {
                 if (track.type == Project.TrackType.OVERLAY) {
@@ -2005,20 +2006,22 @@ public class MainActivity extends Activity {
             Project.Clip k = new Project.Clip("Video Layer", u.toString(), tlTime, dur);
             k.sourceDurMs = srcDur;
             k.isImage = false;
-            k.offX = 20f; 
-            k.offY = 20f;
+            k.offX = 0f; 
+            k.offY = 0f;
+            k.scale = 0.5f;
             
             // Add to Overlay track
             Project.Track ot = project.getTrack(Project.TrackType.OVERLAY);
             if (ot != null) {
                 ot.addClip(k);
+                sel = -1;
+                selOverlay = k;
+                updateOverlays();
+                if (tv != null) tv.invalidate();
+                toast("Video layer add ho gayi (screen par drag/resize karein)");
+            } else {
+                toast("Overlay track nahi mila!");
             }
-
-            sel = -1;
-            selOverlay = k;
-            updateOverlays();
-            if (tv != null) tv.invalidate();
-            toast("Video layer add ho gayi (screen par drag/resize karein)");
 
         } else if (requestCode == PICK_AUDIO) {
             addMusic(data.getData());
@@ -2036,13 +2039,12 @@ public class MainActivity extends Activity {
             Project.Track ot = project.getTrack(Project.TrackType.OVERLAY);
             if (ot != null) {
                 ot.addClip(k);
+                sel = -1;
+                selOverlay = k;
+                updateOverlays();
+                if (tv != null) tv.invalidate();
+                toast("Image layer add ho gayi (screen par drag/resize karein)");
             }
-
-            sel = -1;
-            selOverlay = k;
-            updateOverlays();
-            if (tv != null) tv.invalidate();
-            toast("Image layer add ho gayi (screen par drag/resize karein)");
         }
     }
 
