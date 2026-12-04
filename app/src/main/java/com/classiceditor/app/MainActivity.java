@@ -368,7 +368,19 @@ public class MainActivity extends Activity {
         });
         msg(R.id.btnKeyframe, "Key frame");
         msg(R.id.btnScreenshot, "Screenshot");
-        msg(R.id.btnExport, "Export");
+        findViewById(R.id.btnExport).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (clips.isEmpty()) {
+                    toast("Pehle Media se video chuno");
+                    return;
+                }
+                Intent i = new Intent(MainActivity.this, ExportActivity.class);
+                i.putExtra("durationMs", (long) totalMs());
+                i.putExtra("aspect", aspect);
+                startActivity(i);
+            }
+        });
         msg(R.id.btnMic, "Mic");
         msg(R.id.btnPencil, "Pencil");
 
@@ -2428,6 +2440,10 @@ public class MainActivity extends Activity {
             public void onClick(View view) {
                 if (clips.isEmpty()) {
                     toast("Pehle Media se video chuno");
+                    return;
+                }
+                if (sel < 0) {
+                    toast("Pehle timeline me video clip select karo");
                     return;
                 }
                 action.run();
