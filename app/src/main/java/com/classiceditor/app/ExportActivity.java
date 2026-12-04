@@ -286,11 +286,11 @@ public class ExportActivity extends Activity {
                         float step = (zone == 4 ? 0.07f : 0.09f) * H;
                         while (acc <= -step) {         // swipe up -> next item
                             acc += step;
-                            scrollBy(zone, +1);
+                            stepList(zone, +1);
                         }
                         while (acc >= step) {          // swipe down -> previous item
                             acc -= step;
-                            scrollBy(zone, -1);
+                            stepList(zone, -1);
                         }
                     }
                     return true;
@@ -302,7 +302,7 @@ public class ExportActivity extends Activity {
             }
         }
 
-        private void scrollBy(int z, int d) {
+        private void stepList(int z, int d) {
             if (z == 1) resIndex = Math.max(0, Math.min(RES_NAMES.length - 1, resIndex + d));
             else if (z == 2) fpsIndex = Math.max(0, Math.min(FPS_VALUES.length - 1, fpsIndex + d));
             else if (z == 4) listOffset = Math.max(0, Math.min(Math.max(0, exported.size() - 3), listOffset + d));
