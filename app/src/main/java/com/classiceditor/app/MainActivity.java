@@ -370,10 +370,11 @@ public class MainActivity extends Activity {
             @Override
             public void onClick(View v) { toggleExpand(true); }
         });
-        findViewById(R.id.btnTrim).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) { showTrimMenu(); }
-        });
+        // old Trim popup removed; Trim tile is now empty
+        stripBtn(R.id.btnTrimLeft, "Trim Left");
+        stripBtn(R.id.btnTrimRight, "Trim Right");
+        stripBtn(R.id.btnSplit, "Split");
+        stripBtn(R.id.btnFreeze, "Freeze");
         findViewById(R.id.btnMedia).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) { pickFile("video/*", PICK_VIDEO); }
@@ -2126,6 +2127,22 @@ public class MainActivity extends Activity {
         p.leftMargin = (int) (l * W);
         p.topMargin = (int) (t * H);
         overlay.addView(v, p);
+    }
+
+    // Trim strip buttons: do nothing until a video is loaded
+    private void stripBtn(int id, final String name) {
+        View v = findViewById(id);
+        if (v == null) return;
+        v.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                if (clips.isEmpty()) {
+                    toast("Pehle Media se video chuno");
+                    return;
+                }
+                toast(name + " (jald aayega)");
+            }
+        });
     }
 
     private void msg(int id, final String text) {
