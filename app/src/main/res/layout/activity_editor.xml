@@ -146,7 +146,10 @@
                             android:layout_weight="789"
                             android:clickable="true"
                             android:scaleType="fitCenter"
-                            android:padding="6dp"
+                            android:paddingLeft="12dp"
+                            android:paddingRight="12dp"
+                            android:paddingTop="6dp"
+                            android:paddingBottom="30dp"
                             android:src="@drawable/layer_icon" />
                         <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="484" android:orientation="vertical">
                             <View android:id="@+id/btnLayer2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1100" android:clickable="true" />
