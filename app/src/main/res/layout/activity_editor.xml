@@ -133,7 +133,7 @@
                 <!-- Layer + Play -->
                 <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1273" android:orientation="vertical">
                     <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="32" />
-                    <ImageView android:id="@+id/btnLayer" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1100" android:clickable="true" android:scaleType="fitStart" android:padding="4dp" android:src="@drawable/layer_icon" />
+                    <ImageView android:id="@+id/btnLayer" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1100" android:clickable="true" android:scaleType="fitCenter" android:padding="16dp" android:src="@drawable/layer_icon" />
                     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1077" android:orientation="horizontal">
                         <View android:id="@+id/btnLayer2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="789" android:clickable="true" />
                         <ImageView
