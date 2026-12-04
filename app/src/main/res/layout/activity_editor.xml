@@ -64,7 +64,7 @@
             android:layout_height="match_parent"
             android:layout_weight="367"
             android:orientation="vertical">
-            <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="87" />
+            <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="887" />
             <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="4073">
                 <ImageView
                     android:layout_width="match_parent"
@@ -83,7 +83,7 @@
                     <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="23" />
                 </LinearLayout>
             </FrameLayout>
-            <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="5840" />
+            <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="5040" />
         </LinearLayout>
 
         <!-- space after the strip, before the right panel -->
@@ -131,19 +131,34 @@
                 <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="47" />
 
                 <!-- Layer + Play -->
-                <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1273" android:orientation="vertical">
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1273"
+                    android:orientation="vertical">
                     <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="32" />
-                    <ImageView android:id="@+id/btnLayer" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1100" android:clickable="true" android:scaleType="fitCenter" android:padding="16dp" android:src="@drawable/layer_icon" />
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1077" android:orientation="horizontal">
-                        <View android:id="@+id/btnLayer2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="789" android:clickable="true" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="2177" android:orientation="horizontal">
+                        <!-- big Layer icon, left side of the tile -->
                         <ImageView
-                            android:id="@+id/btnPlay"
+                            android:id="@+id/btnLayer"
                             android:layout_width="0dp"
                             android:layout_height="match_parent"
-                            android:layout_weight="484"
+                            android:layout_weight="789"
                             android:clickable="true"
                             android:scaleType="fitCenter"
-                            android:src="@drawable/play_icon" />
+                            android:padding="6dp"
+                            android:src="@drawable/layer_icon" />
+                        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="484" android:orientation="vertical">
+                            <View android:id="@+id/btnLayer2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1100" android:clickable="true" />
+                            <ImageView
+                                android:id="@+id/btnPlay"
+                                android:layout_width="match_parent"
+                                android:layout_height="0dp"
+                                android:layout_weight="1077"
+                                android:clickable="true"
+                                android:scaleType="fitCenter"
+                                android:src="@drawable/play_icon" />
+                        </LinearLayout>
                     </LinearLayout>
                     <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="139" />
                 </LinearLayout>
