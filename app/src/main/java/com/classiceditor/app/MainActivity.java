@@ -163,6 +163,7 @@ public class MainActivity extends Activity {
     private int switchingToClip = -1;
 
     private float aspect = 16f / 9f;
+    private TextView aspectBtn;
     private ImageView playIcon;
     private boolean lastPlaying = false;
     private Uri audioUri;
@@ -337,7 +338,26 @@ public class MainActivity extends Activity {
             if (v != null) allBtns.add(v);
         }
 
-        msg(R.id.btnHome, "Home");
+        findViewById(R.id.btnHome).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) { goHome(); }
+        });
+
+        // ---- Left bar icons (images live in res/drawable) ----
+        addIcon(R.drawable.home_icon, 0.04925f, 0.0765f);
+        addIcon(R.drawable.undo_icon, 0.04925f, 0.2445f);
+        addIcon(R.drawable.redo_icon, 0.04925f, 0.4155f);
+        addIcon(R.drawable.keyframe_icon, 0.04925f, 0.5915f);
+        addIcon(R.drawable.screenshot_icon, 0.04925f, 0.7625f);
+
+        // ---- Aspect toggle (16:9 <-> 9:16), top-left of preview ----
+        aspectBtn = makeText(0xAA000000, 0xFFFFFFFF, 0.01f, 0.06f);
+        place(aspectBtn, 0.155f, 0.01f, 0.215f, 0.06f);
+        aspectBtn.setText("16:9");
+        aspectBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) { setAspect(aspect > 1f ? 9f / 16f : 16f / 9f); }
+        });
         msg(R.id.btnUndo, "Undo");
         msg(R.id.btnRedo, "Redo");
         msg(R.id.btnKeyframe, "Key frame");
@@ -1924,7 +1944,47 @@ public class MainActivity extends Activity {
 
     private void setAspect(float ratio) {
         aspect = ratio;
+        if (aspectBtn != null) aspectBtn.setText(ratio > 1f ? "16:9" : "9:16");
         applyCanvas();
+    }
+
+    private void addIcon(int res, float cx, float cy) {
+        ImageView iv = new ImageView(this);
+        iv.setImageResource(res);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int sz = (int) (0.024f * W);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(sz, sz);
+        lp.leftMargin = (int) (cx * W - sz / 2f);
+        lp.topMargin = (int) (cy * H - sz / 2f);
+        overlay.addView(iv, lp);
+    }
+
+    private void goHome() {
+        if (clips.isEmpty()) { openHome(); return; }
+        new AlertDialog.Builder(this)
+            .setTitle("Home par jao?")
+            .setMessage("Home par jaoge to ye project band ho jayega.")
+            .setPositiveButton("Home", new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface d, int which) { openHome(); }
+            })
+            .setNegativeButton("Rukho", null)
+            .show();
+    }
+
+    private void openHome() {
+        handler.removeCallbacks(ticker);
+        if (videoView != null) videoView.stopPlayback();
+        for (VideoView vv : layerVideos) vv.stopPlayback();
+        Intent i = new Intent(this, HomeActivity.class);
+        i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        startActivity(i);
+        finish();
+    }
+
+    @Override
+    public void onBackPressed() {
+        goHome();
     }
 
     private void pickLayer(String type, int code) {
