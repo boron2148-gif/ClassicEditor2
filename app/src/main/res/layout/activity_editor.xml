@@ -55,7 +55,39 @@
             <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="20" />
         </LinearLayout>
 
-        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="6758" />
+        <!-- space before the Trim strip -->
+        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="6275" />
+
+        <!-- TRIM STRIP (always visible): Trim Left, Trim Right, Split, Freeze -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="367"
+            android:orientation="vertical">
+            <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="87" />
+            <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="4073">
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/trim_strip" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+                    <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="23" />
+                    <TextView android:id="@+id/btnTrimLeft" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="210" android:clickable="true" android:gravity="center" android:text="Trim L" android:textColor="#FFFFFF" android:textSize="8sp" android:maxLines="1" />
+                    <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="8" />
+                    <TextView android:id="@+id/btnTrimRight" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="243" android:clickable="true" android:gravity="center" android:text="Trim R" android:textColor="#FFFFFF" android:textSize="8sp" android:maxLines="1" />
+                    <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="6" />
+                    <TextView android:id="@+id/btnSplit" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="239" android:clickable="true" android:gravity="center" android:text="Split" android:textColor="#FFFFFF" android:textSize="8sp" android:maxLines="1" />
+                    <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="7" />
+                    <TextView android:id="@+id/btnFreeze" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="241" android:clickable="true" android:gravity="center" android:text="Freeze" android:textColor="#FFFFFF" android:textSize="8sp" android:maxLines="1" />
+                    <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="23" />
+                </LinearLayout>
+            </FrameLayout>
+            <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="5840" />
+        </LinearLayout>
+
+        <!-- space after the strip, before the right panel -->
+        <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="116" />
 
         <!-- RIGHT PANEL -->
         <LinearLayout
@@ -101,7 +133,7 @@
                 <!-- Layer + Play -->
                 <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1273" android:orientation="vertical">
                     <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="32" />
-                    <ImageView android:id="@+id/btnLayer" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1100" android:clickable="true" android:scaleType="fitStart" android:padding="4dp" android:src="@drawable/layer_icon" />
+                    <ImageView android:id="@+id/btnLayer" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1100" android:clickable="true" android:scaleType="fitCenter" android:padding="16dp" android:src="@drawable/layer_icon" />
                     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1077" android:orientation="horizontal">
                         <View android:id="@+id/btnLayer2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="789" android:clickable="true" />
                         <ImageView
