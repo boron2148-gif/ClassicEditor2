@@ -394,7 +394,7 @@ public class MainActivity extends Activity {
         View.OnClickListener layerClick = new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                new LayerPopup(MainActivity.this, overlay, W, H, new LayerPopup.Listener() {
+                new LayerPopup(MainActivity.this, (FrameLayout) findViewById(android.R.id.content), W, H, new LayerPopup.Listener() {
                     @Override public void onVideoLayer() { pickLayer("video/*", PICK_LAYER_VIDEO); }
                     @Override public void onImageLayer() { pickLayer("image/*", PICK_IMAGE); }
                 }).show();
