@@ -358,8 +358,14 @@ public class MainActivity extends Activity {
             @Override
             public void onClick(View v) { setAspect(aspect > 1f ? 9f / 16f : 16f / 9f); }
         });
-        msg(R.id.btnUndo, "Undo");
-        msg(R.id.btnRedo, "Redo");
+        findViewById(R.id.btnUndo).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) { undo(); }
+        });
+        findViewById(R.id.btnRedo).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) { redo(); }
+        });
         msg(R.id.btnKeyframe, "Key frame");
         msg(R.id.btnScreenshot, "Screenshot");
         msg(R.id.btnExport, "Export");
@@ -1436,6 +1442,7 @@ public class MainActivity extends Activity {
     private void updateTimeline() {
         updatePlayIcon();
         if (videoView == null || clips.isEmpty()) return;
+        commitHistory();
         if (cur < 0) cur = 0;
         if (cur >= clips.size()) cur = clips.size() - 1;
 
@@ -1867,7 +1874,148 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    // ================= Undo / Redo =================
+    private static class State {
+        final ArrayList<int[]> clips = new ArrayList<int[]>();
+        final ArrayList<ArrayList<Project.Clip>> tracks = new ArrayList<ArrayList<Project.Clip>>();
+        float mainOffX, mainOffY, mainScale;
+    }
+
+    private final ArrayList<State> undoStack = new ArrayList<State>();
+    private final ArrayList<State> redoStack = new ArrayList<State>();
+    private State lastState = null;
+    private String lastKey = "";
+
+    private Project.Clip copyClip(Project.Clip c) {
+        Project.Clip n = new Project.Clip(c.name, c.uri, c.startMs, c.durationMs);
+        n.trimInMs = c.trimInMs;
+        n.sourceDurMs = c.sourceDurMs;
+        n.isImage = c.isImage;
+        n.text = c.text;
+        n.effectName = c.effectName;
+        n.offX = c.offX;
+        n.offY = c.offY;
+        n.scale = c.scale;
+        return n;
+    }
+
+    private State captureState() {
+        State s = new State();
+        for (int[] a : clips) s.clips.add(new int[]{a[0], a[1]});
+        for (Project.Track t : project.tracks) {
+            ArrayList<Project.Clip> l = new ArrayList<Project.Clip>();
+            for (Project.Clip c : t.clips) l.add(copyClip(c));
+            s.tracks.add(l);
+        }
+        s.mainOffX = mainOffX;
+        s.mainOffY = mainOffY;
+        s.mainScale = mainScale;
+        return s;
+    }
+
+    private String keyOf(State s) {
+        StringBuilder b = new StringBuilder();
+        for (int[] a : s.clips) b.append(a[0]).append(',').append(a[1]).append(';');
+        for (ArrayList<Project.Clip> l : s.tracks) {
+            b.append('|');
+            for (Project.Clip c : l) {
+                b.append(c.name).append(',').append(c.uri).append(',')
+                 .append(c.startMs).append(',').append(c.durationMs).append(',')
+                 .append(c.trimInMs).append(',').append(c.isImage).append(',')
+                 .append(c.text).append(',').append(c.effectName).append(',')
+                 .append(c.offX).append(',').append(c.offY).append(',')
+                 .append(c.scale).append(';');
+            }
+        }
+        b.append('#').append(s.mainOffX).append(',').append(s.mainOffY)
+         .append(',').append(s.mainScale);
+        return b.toString();
+    }
+
+    // Ungli screen par na ho tab badlav ko ek undo step bana deta hai
+    private void commitHistory() {
+        if (clips.isEmpty()) return;
+        if (tv != null && tv.mode != 0) return;
+        if (previewOverlay != null && previewOverlay.touchMode != 0) return;
+        State now = captureState();
+        String key = keyOf(now);
+        if (lastState == null) {
+            lastState = now;
+            lastKey = key;
+            return;
+        }
+        if (key.equals(lastKey)) return;
+        undoStack.add(lastState);
+        if (undoStack.size() > 50) undoStack.remove(0);
+        redoStack.clear();
+        lastState = now;
+        lastKey = key;
+    }
+
+    private void restoreState(State s) {
+        clips.clear();
+        for (int[] a : s.clips) clips.add(new int[]{a[0], a[1]});
+        for (int i = 0; i < project.tracks.size() && i < s.tracks.size(); i++) {
+            Project.Track t = project.tracks.get(i);
+            t.clips.clear();
+            for (Project.Clip c : s.tracks.get(i)) t.clips.add(copyClip(c));
+        }
+        mainOffX = s.mainOffX;
+        mainOffY = s.mainOffY;
+        mainScale = s.mainScale;
+        sel = -1;
+        selOverlay = null;
+        switchingToClip = -1;
+        pauseMain();
+        if (!clips.isEmpty()) {
+            setTimeline(Math.min(tlTime, totalMs()));
+            forceSeekMainVideo(srcPosAtPlayhead());
+        }
+        applyTransforms();
+        updateOverlays();
+        if (tv != null) tv.invalidate();
+        lastState = captureState();
+        lastKey = keyOf(lastState);
+    }
+
+    private void undo() {
+        if (clips.isEmpty()) {
+            toast("Pehle video chuno");
+            return;
+        }
+        commitHistory();
+        if (undoStack.isEmpty()) {
+            toast("Undo ke liye kuch nahi hai");
+            return;
+        }
+        State prev = undoStack.remove(undoStack.size() - 1);
+        redoStack.add(captureState());
+        restoreState(prev);
+        toast("Undo");
+    }
+
+    private void redo() {
+        if (clips.isEmpty()) {
+            toast("Pehle video chuno");
+            return;
+        }
+        commitHistory();
+        if (redoStack.isEmpty()) {
+            toast("Redo ke liye kuch nahi hai");
+            return;
+        }
+        State next = redoStack.remove(redoStack.size() - 1);
+        undoStack.add(captureState());
+        restoreState(next);
+        toast("Redo");
+    }
+
+    private void pauseMain() {
+        if (videoView != null && videoView.isPlaying()) videoView.pause();
+    }
+
     private void trimStart() {
+        pauseMain();
         int pos = srcPosAtPlayhead();
         int[] c = clips.get(cur);
         if (pos >= c[0] && pos < c[1] - 200) {
@@ -1883,14 +2031,16 @@ public class MainActivity extends Activity {
     }
 
     private void trimEnd() {
+        pauseMain();
         int pos = srcPosAtPlayhead();
         int[] c = clips.get(cur);
         if (pos > c[0] + 200 && pos <= c[1]) {
             c[1] = pos;
             sel = cur;
             selOverlay = null;
-            setTimeline(clipStartTl(cur) + (c[1] - c[0]));
-            forceSeekMainVideo(c[1]);
+            int back = Math.min(500, (c[1] - c[0]) / 2);
+            setTimeline(clipStartTl(cur) + (c[1] - c[0]) - back);
+            forceSeekMainVideo(srcPosAtPlayhead());
             toast("End set");
         } else {
             toast("Lal line ko clip ke andar rakho");
@@ -1898,6 +2048,7 @@ public class MainActivity extends Activity {
     }
 
     private void splitClip() {
+        pauseMain();
         int pos = srcPosAtPlayhead();
         int[] c = clips.get(cur);
         if (pos > c[0] + 200 && pos < c[1] - 200) {
@@ -1968,17 +2119,144 @@ public class MainActivity extends Activity {
         overlay.addView(iv, lp);
     }
 
+    private int dpx(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    private TextView dialogBtn(String text, int bg, int fg) {
+        TextView b = new TextView(this);
+        b.setText(text);
+        b.setTextColor(fg);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dpx(8), dpx(10), dpx(8), dpx(10));
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setColor(bg);
+        g.setCornerRadius(dpx(8));
+        b.setBackground(g);
+        b.setClickable(true);
+        return b;
+    }
+
     private void goHome() {
         if (clips.isEmpty()) { openHome(); return; }
-        new AlertDialog.Builder(this)
-            .setTitle("Home par jao?")
-            .setMessage("Home par jaoge to ye project band ho jayega.")
-            .setPositiveButton("Home", new DialogInterface.OnClickListener() {
-                @Override
-                public void onClick(DialogInterface d, int which) { openHome(); }
-            })
-            .setNegativeButton("Rukho", null)
-            .show();
+        final android.app.Dialog d = new android.app.Dialog(this);
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+
+        android.widget.LinearLayout root = new android.widget.LinearLayout(this);
+        root.setOrientation(android.widget.LinearLayout.VERTICAL);
+        root.setPadding(dpx(20), dpx(16), dpx(20), dpx(16));
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0xFF6B6E68);            // tile ka gray rang
+        bg.setCornerRadius(dpx(14));
+        bg.setStroke(dpx(2), 0xFFC3C3C3);
+        root.setBackground(bg);
+
+        TextView title = new TextView(this);
+        title.setText("Home par jao?");
+        title.setTextColor(0xFFFFFFFF);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        root.addView(title);
+
+        TextView msgView = new TextView(this);
+        msgView.setText("Project save karna hai?");
+        msgView.setTextColor(0xFFE6E6E6);
+        msgView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        msgView.setPadding(0, dpx(6), 0, dpx(14));
+        root.addView(msgView);
+
+        android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+        row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        TextView cancel = dialogBtn("Cancel", 0xFF000000, 0xFFFFFFFF);
+        TextView save = dialogBtn("Save", 0xFFC3C3C3, 0xFF000000);
+        android.widget.LinearLayout.LayoutParams lp1 =
+                new android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        lp1.rightMargin = dpx(6);
+        android.widget.LinearLayout.LayoutParams lp2 =
+                new android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        lp2.leftMargin = dpx(6);
+        row.addView(cancel, lp1);
+        row.addView(save, lp2);
+        root.addView(row);
+
+        cancel.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) { d.dismiss(); }
+        });
+        save.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (saveProject()) {
+                    d.dismiss();
+                    toast("Project save ho gaya");
+                    openHome();
+                } else {
+                    toast("Save nahi ho paya");
+                }
+            }
+        });
+
+        d.setContentView(root);
+        d.show();
+        if (d.getWindow() != null) {
+            d.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+            d.getWindow().setLayout((int) (0.40f * W), android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+    }
+
+    // Project ko app ki private file me JSON ki tarah save karta hai
+    private boolean saveProject() {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("videoUri", videoUri == null ? "" : videoUri.toString());
+            o.put("aspect", aspect);
+            o.put("mainOffX", mainOffX);
+            o.put("mainOffY", mainOffY);
+            o.put("mainScale", mainScale);
+            org.json.JSONArray ca = new org.json.JSONArray();
+            for (int[] c : clips) {
+                org.json.JSONArray a = new org.json.JSONArray();
+                a.put(c[0]);
+                a.put(c[1]);
+                ca.put(a);
+            }
+            o.put("clips", ca);
+            org.json.JSONArray ta = new org.json.JSONArray();
+            for (Project.Track t : project.tracks) {
+                org.json.JSONObject to = new org.json.JSONObject();
+                to.put("name", t.name);
+                to.put("type", t.type.name());
+                org.json.JSONArray kc = new org.json.JSONArray();
+                for (Project.Clip k : t.clips) {
+                    org.json.JSONObject ko = new org.json.JSONObject();
+                    ko.put("name", k.name == null ? "" : k.name);
+                    ko.put("uri", k.uri == null ? "" : k.uri);
+                    ko.put("startMs", k.startMs);
+                    ko.put("durationMs", k.durationMs);
+                    ko.put("trimInMs", k.trimInMs);
+                    ko.put("sourceDurMs", k.sourceDurMs);
+                    ko.put("isImage", k.isImage);
+                    ko.put("text", k.text == null ? "" : k.text);
+                    ko.put("effectName", k.effectName == null ? "" : k.effectName);
+                    ko.put("offX", k.offX);
+                    ko.put("offY", k.offY);
+                    ko.put("scale", k.scale);
+                    kc.put(ko);
+                }
+                to.put("clips", kc);
+                ta.put(to);
+            }
+            o.put("tracks", ta);
+            java.io.FileOutputStream os = new java.io.FileOutputStream(
+                    new java.io.File(getFilesDir(), "project.json"));
+            os.write(o.toString().getBytes("UTF-8"));
+            os.close();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private void openHome() {
@@ -2046,6 +2324,10 @@ public class MainActivity extends Activity {
                 }
             }
 
+            undoStack.clear();
+            redoStack.clear();
+            lastState = null;
+            lastKey = "";
             clips.clear();
             frames.clear();
             frameTimes.clear();
