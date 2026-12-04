@@ -371,10 +371,18 @@ public class MainActivity extends Activity {
             public void onClick(View v) { toggleExpand(true); }
         });
         // old Trim popup removed; Trim tile is now empty
-        stripBtn(R.id.btnTrimLeft, "Trim Left");
-        stripBtn(R.id.btnTrimRight, "Trim Right");
-        stripBtn(R.id.btnSplit, "Split");
-        stripBtn(R.id.btnFreeze, "Freeze");
+        stripBtn(R.id.btnTrimLeft, new Runnable() {
+            public void run() { trimStart(); }
+        });
+        stripBtn(R.id.btnTrimRight, new Runnable() {
+            public void run() { trimEnd(); }
+        });
+        stripBtn(R.id.btnSplit, new Runnable() {
+            public void run() { splitClip(); }
+        });
+        stripBtn(R.id.btnFreeze, new Runnable() {
+            public void run() { freezeFrame(); }
+        });
         findViewById(R.id.btnMedia).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) { pickFile("video/*", PICK_VIDEO); }
@@ -2130,7 +2138,7 @@ public class MainActivity extends Activity {
     }
 
     // Trim strip buttons: do nothing until a video is loaded
-    private void stripBtn(int id, final String name) {
+    private void stripBtn(int id, final Runnable action) {
         View v = findViewById(id);
         if (v == null) return;
         v.setOnClickListener(new View.OnClickListener() {
@@ -2140,9 +2148,67 @@ public class MainActivity extends Activity {
                     toast("Pehle Media se video chuno");
                     return;
                 }
-                toast(name + " (jald aayega)");
+                action.run();
             }
         });
+    }
+
+    // Freeze: playhead wala frame 2 sec ke liye image layer (V2) bana deta hai
+    private void freezeFrame() {
+        if (videoUri == null) {
+            toast("Pehle Media se video chuno");
+            return;
+        }
+        final int posMs = srcPosAtPlayhead();
+        final int atTl = tlTime;
+        final long len = Math.max(500L, Math.min(2000L, (long) (totalMs() - tlTime)));
+        toast("Freeze ban raha hai...");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String path = null;
+                MediaMetadataRetriever r = new MediaMetadataRetriever();
+                try {
+                    r.setDataSource(MainActivity.this, videoUri);
+                    Bitmap bm = r.getFrameAtTime(posMs * 1000L,
+                            MediaMetadataRetriever.OPTION_CLOSEST);
+                    if (bm != null) {
+                        java.io.File f = new java.io.File(getCacheDir(),
+                                "freeze_" + System.currentTimeMillis() + ".jpg");
+                        java.io.FileOutputStream os = new java.io.FileOutputStream(f);
+                        bm.compress(Bitmap.CompressFormat.JPEG, 92, os);
+                        os.close();
+                        path = f.getAbsolutePath();
+                    }
+                } catch (Exception e) {
+                    path = null;
+                } finally {
+                    try { r.release(); } catch (Exception ignored) { }
+                }
+                final String result = path;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (result == null) {
+                            toast("Freeze nahi ban paya");
+                            return;
+                        }
+                        Project.Clip k = new Project.Clip("Freeze",
+                                Uri.fromFile(new java.io.File(result)).toString(), atTl, len);
+                        k.isImage = true;
+                        k.scale = 1f;
+                        Project.Track ot = project.getTrack(Project.TrackType.OVERLAY);
+                        if (ot == null) return;
+                        ot.addClip(k);
+                        sel = -1;
+                        selOverlay = k;
+                        updateOverlays();
+                        if (tv != null) tv.invalidate();
+                        toast("Freeze add ho gaya");
+                    }
+                });
+            }
+        }).start();
     }
 
     private void msg(int id, final String text) {
