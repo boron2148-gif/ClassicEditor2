@@ -126,7 +126,7 @@ public class MainActivity extends Activity {
     }
   }
 
-  private static final long HOLD_MS = 3000L;   // layer move karne ke liye kitni der dabana hai
+  private static final long HOLD_MS = 1000L;   // layer move karne ke liye kitni der dabana hai (ms)
   private static final int PICK_VIDEO = 10;
   private static final int PICK_AUDIO = 11;
   private static final int PICK_IMAGE = 12;
@@ -1266,7 +1266,7 @@ public class MainActivity extends Activity {
         removeCallbacks(holdRun);
         if (mode == 6) postDelayed(holdRun, HOLD_MS);
 
-        if ((mode == 1 || mode == 4) && videoView.isPlaying()) videoView.pause();
+        if ((mode == 1 || mode == 4 || mode == 2 || mode == 3) && videoView.isPlaying()) videoView.pause();
         return true;
 
       } else if (a == MotionEvent.ACTION_MOVE) {
@@ -1440,6 +1440,20 @@ public class MainActivity extends Activity {
     updateOverlays();
   }
 
+  private void relocateCur() {
+    int acc = 0;
+    for (int i = 0; i < clips.size(); i++) {
+      int len = clips.get(i)[1] - clips.get(i)[0];
+      if (tlTime < acc + len || i == clips.size() - 1) {
+        cur = i;
+        return;
+      }
+      acc += len;
+    }
+  }
+
+  // Kinare se trim: kinara ungli ke saath slide hota hai, lal line chhalang nahi lagati
+  // aur drag ke dauran video seek nahi hoti (seek sirf ungli uthane par).
   private void trimBy(int mode, int dMs) {
     if (sel < 0 || sel >= clips.size()) return;
     int[] c = clips.get(sel);
@@ -1447,15 +1461,19 @@ public class MainActivity extends Activity {
       int v = c[0] + dMs;
       if (v < 0) v = 0;
       if (v > c[1] - 300) v = c[1] - 300;
+      int applied = v - c[0];
       c[0] = v;
-      setTimeline(clipStartTl(sel));
+      tlTime = Math.max(0, Math.min(totalMs(), tlTime - applied));
     } else {
       int v = c[1] + dMs;
       if (v > durationMs) v = durationMs;
       if (v < c[0] + 300) v = c[0] + 300;
       c[1] = v;
-      setTimeline(clipStartTl(sel) + (c[1] - c[0]));
+      tlTime = Math.min(totalMs(), tlTime);
     }
+    relocateCur();
+    switchingToClip = -1;
+    updateOverlays();
   }
 
   private void editOverlayBy(int mode, int dMs) {
