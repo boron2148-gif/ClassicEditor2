@@ -22,6 +22,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: Install Android SDK
         run: |
@@ -30,14 +31,33 @@ jobs:
 
       - name: Setup Gradle
         run: |
-          wget https://services.gradle.org/distributions/gradle-8.9-bin.zip
+          wget --tries=5 --waitretry=10 https://services.gradle.org/distributions/gradle-8.9-bin.zip
           unzip -q gradle-8.9-bin.zip
 
-      - name: Build APK
-        run: ./gradle-8.9/bin/gradle assembleDebug
+      - name: Build APK (network error aaye to khud dobara try karta hai)
+        run: |
+          for i in 1 2 3 4; do
+            echo "=== Build try $i ==="
+            ./gradle-8.9/bin/gradle assembleDebug --no-daemon --console=plain \
+              -Dorg.gradle.internal.http.connectionTimeout=120000 \
+              -Dorg.gradle.internal.http.socketTimeout=120000 2>&1 | tee build.log
+            if [ "${PIPESTATUS[0]}" -eq 0 ]; then
+              exit 0
+            fi
+            # sirf internet/server wali galti par dobara try; code ki galti par turant ruk jao
+            if grep -qE "429|Too Many Requests|Could not GET|Could not resolve|Could not find|Could not get resource|Connection reset|timed out" build.log; then
+              echo "Network/server problem. 90 second ruk kar dobara try..."
+              sleep 90
+            else
+              echo "Ye code ya settings ki galti hai, retry nahi."
+              exit 1
+            fi
+          done
+          exit 1
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Classic-Editor-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+          
